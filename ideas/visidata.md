@@ -52,7 +52,7 @@
 
 ### 2. Format Loaders
 - **VisiData:** Relies on `openpyxl`, `lxml`, `sqlite3`, `h5py`, etc.
-- **tam-data:** Implements native C11 `mmap`/streaming loaders for CSV, TSV,
+- **tam-data:** Implements native C17 `mmap`/streaming loaders for CSV, TSV,
   JSON, JSONL, INI, fixed-width tables, directories, and `--ps` process tables.
 
 ### 3. Terminal Rendering

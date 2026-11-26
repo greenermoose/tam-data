@@ -1,6 +1,6 @@
 # `tam-data` Architecture: Data Structures & Algorithms
 
-This document describes the data structures, memory ownership model, and core algorithms implemented in our C11 version of `tam-data` (`src/`).
+This document describes the data structures, memory ownership model, and core algorithms implemented in our C17 version of `tam-data` (`src/`).
 
 ---
 

@@ -56,6 +56,6 @@ IN THIS REPOSITORY
   language and source, with ideas we borrow, adapt and avoid.
 
   visidata.md records the terminal-data ideas tam-data follows and the
-  places it differs: a C11 program on libtam, with no Python runtime.
+  places it differs: a C17 program on libtam, with no Python runtime.
 
   This repository keeps no reference clones and has no sources file.
