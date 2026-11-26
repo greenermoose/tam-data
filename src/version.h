@@ -3,8 +3,8 @@
 
 #define TD_VERSION_MAJOR 1
 #define TD_VERSION_MINOR 0
-#define TD_VERSION_PATCH 2
-#define TD_VERSION_STRING "1.0.2"
+#define TD_VERSION_PATCH 3
+#define TD_VERSION_STRING "1.0.3"
 
 #ifndef TD_BUILD_ID
 #define TD_BUILD_ID ""

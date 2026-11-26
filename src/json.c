@@ -1,4 +1,6 @@
 #include "json.h"
+#include <unistd.h>
+#include <fcntl.h>
 
 #include <ctype.h>
 #include <errno.h>
@@ -805,7 +807,7 @@ td_sheet_t *td_json_load_file(const char *path, bool jsonl,
         jerr(err, err_cap, "missing JSON path");
         return NULL;
     }
-    buf = tam_fs_read(path, 0, &len);
+    buf = td_read_input(path, &len);
     if (!buf) {
         if (err && err_cap > 0)
             snprintf(err, err_cap, "cannot read %s: %s", path, strerror(errno));
@@ -902,4 +904,20 @@ bool td_json_save_sheet(td_sheet_t *s, const char *path, bool jsonl,
         snprintf(err, err_cap, "failed to save %s: %s", path, strerror(errno));
     tam_str_free(out);
     return ok;
+}
+
+char *td_read_input(const char *path, size_t *len)
+{
+    char *buf = tam_fs_read(path, 0, len);
+    if (buf || errno != EINVAL)
+        return buf;
+    /* Not a regular file: read the stream itself. */
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOCTTY);
+    if (fd < 0)
+        return NULL;
+    buf = tam_fd_read_all(fd, 0, len);
+    int saved = errno;
+    close(fd);
+    errno = saved;
+    return buf;
 }

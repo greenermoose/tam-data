@@ -3,6 +3,15 @@
 All notable changes to `tam-data` are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] - 2026-11-26
+
+### Fixed
+- A hung-up terminal ends tam-data instead of spinning at full CPU.
+- JSON, INI and fixed-width files from a pipe, FIFO or process
+  substitution load (libtam `tam_fd_read_all`).
+- Terminal output stops on a zero-byte write instead of looping
+  (`tam_write_all`).
+
 ## [1.0.0] - 2026-11-13
 
 ### Added

@@ -3,6 +3,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 
 #include "formats.h"
 #include "json.h"
@@ -12,6 +15,34 @@
 void test_formats(void)
 {
     char err[256] = "";
+
+    /* JSON from a FIFO (as from <(cmd)) loads; tam_fs_read alone refuses
+     * anything but a regular file. */
+    {
+        char fifo[] = "/tmp/td-fifo-XXXXXX";
+        int tmpfd = mkstemp(fifo);
+        TD_CHECK(tmpfd >= 0);
+        close(tmpfd);
+        unlink(fifo);
+        TD_CHECK(mkfifo(fifo, 0600) == 0);
+        pid_t pid = fork();
+        if (pid == 0) {
+            int w = open(fifo, O_WRONLY);
+            static const char doc[] = "[{\"k\": 1}, {\"k\": 2}, {\"k\": 3}]";
+            if (w >= 0 && write(w, doc, sizeof(doc) - 1) == (ssize_t)(sizeof(doc) - 1))
+                _exit(0);
+            _exit(1);
+        }
+        td_sheet_t *s = td_json_load_file(fifo, false, err, sizeof(err));
+        int status = 0;
+        waitpid(pid, &status, 0);
+        TD_CHECK(s != NULL);
+        if (s) {
+            TD_CHECK_INT(s->nrows, 3);
+            td_sheet_free(s);
+        }
+        unlink(fifo);
+    }
 
     /* JSON array of objects */
     {

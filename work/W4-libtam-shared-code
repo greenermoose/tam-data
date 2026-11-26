@@ -1,0 +1,39 @@
+W4 LIBTAM FIXES (TAM-DATA 1.0.3)
+
+Date: 2026-11-26
+AI harness: Claude Code 2.1.332
+AI model: claude-opus-5-5
+Continues: W3
+
+
+GUIDANCE
+
+  Fred: "Move each program onto the shared code."
+
+
+DONE
+
+  - The key reader flags end of input (read returns 0 or fails), and the
+    main loop quits on it: a hung-up terminal no longer spins tam-data.
+  - td_read_input: tam_fs_read for regular files, tam_fd_read_all for a
+    pipe, FIFO or process substitution; used by the JSON, INI and
+    fixed-width loaders (a FIFO test in test_formats.c).
+  - td_write_all is tam_write_all (still async-signal-safe).
+  - make test (1417 checks) and make smoke pass.
+
+
+FAILED
+
+  - Nothing.
+
+
+HANDOFF
+
+  - Kept on purpose: term.c's raw mode and crash restore (they work) and
+    the key decoder, whose callers rely on raw control codes, BACKTAB and
+    ESC-then-key; an adapter to tam_key would be as large as the code it
+    replaces.
+  - Width: td_utf8_width counts code points, and drawing puts one code
+    point per cell. Fixing it needs the cell model to handle wide and
+    zero-width characters; measuring in cells alone would misalign the
+    grid further.

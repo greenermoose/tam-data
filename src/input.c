@@ -62,6 +62,8 @@ static int td_reader_get(td_key_reader_t *r, int timeout_ms)
     if (rc <= 0)
         return -1;
     ssize_t n = read(r->fd, r->buf, sizeof(r->buf));
+    if (n == 0 || (n < 0 && errno != EINTR && errno != EAGAIN))
+        r->eof = true; /* the caller stops instead of polling a dead tty */
     if (n <= 0)
         return -1;
     r->buf_pos = 0;

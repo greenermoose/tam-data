@@ -2185,6 +2185,8 @@ int main(int argc, char **argv)
         msg[0] = '\0';
 
         td_key_t key = td_key_read(&reader);
+        if (reader.eof)
+            quit = true;
 
         for (;;) {
             td_term_event_t ev = td_term_next_event(&term);

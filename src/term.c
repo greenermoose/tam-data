@@ -30,19 +30,11 @@ static struct termios g_restore_termios;
 static volatile sig_atomic_t g_restore_active;
 static volatile sig_atomic_t g_restore_alternate;
 
+/* tam_write_all uses only write and poll, so it is async-signal-safe too;
+ * unlike the loop it replaces, a zero-byte write ends it. */
 static void td_write_all(int fd, const char *buf, size_t len)
 {
-    while (len > 0) {
-        ssize_t n = write(fd, buf, len);
-
-        if (n < 0) {
-            if (errno == EINTR)
-                continue;
-            return;
-        }
-        buf += (size_t)n;
-        len -= (size_t)n;
-    }
+    (void)tam_write_all(fd, buf, len);
 }
 
 /* Async-signal-safe: only tcsetattr, write and _exit. */

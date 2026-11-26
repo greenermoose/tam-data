@@ -53,6 +53,7 @@ typedef struct {
     size_t buf_len;
     int pushback;
     int esc_timeout_ms;
+    bool eof;           /* the terminal hung up or input ended */
 } td_key_reader_t;
 
 void td_key_reader_mem(td_key_reader_t *r, const void *data, size_t len);
