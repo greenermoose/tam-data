@@ -70,7 +70,7 @@ WHAT WORKS TODAY
 - Atomic CSV/TSV/JSON/JSONL/.vd saving (Ctrl+S) via tam_fs_write_atomic.
 - Typed values, sheet-stack infrastructure, a prompt editor with history,
   and a terminal renderer with Linux console and modern terminal profiles.
-- Strict C11 compilation and an AddressSanitizer/UndefinedBehaviorSanitizer
+- Strict C17 compilation and an AddressSanitizer/UndefinedBehaviorSanitizer
   test suite.
 
 See ROADMAP.md for planned features, plans/P1-workplan.md for the CSV/TSV
@@ -80,7 +80,7 @@ filtering, and sorting.
 
 BUILD ON LINUX
 
-Tamlinux is not required to build the demo. You need a C11 compiler, POSIX
+Tamlinux is not required to build the demo. You need a C17 compiler, POSIX
 development headers and libc, GNU Make, Git, pkg-config, and libtam >= 0.4.0
 (https://github.com/greenermoose/libtam). The tests also need a compiler
 with ASan/UBSan support, such as GCC or Clang. Other operating systems have

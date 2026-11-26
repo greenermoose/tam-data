@@ -1,6 +1,6 @@
 # Code taken from other projects
 
-tam-data is written fresh in C11 on libtam. This file lists every piece
+tam-data is written fresh in C17 on libtam. This file lists every piece
 of code taken from another project, with where it came from, what
 changed, and why it earned its place. Ideas taken without code go in
 `ideas/` instead.

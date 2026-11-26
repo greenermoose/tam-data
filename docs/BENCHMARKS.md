@@ -1,6 +1,6 @@
 # `tam-data` Benchmarks & Performance Baselines
 
-This document records reproducible performance baselines for `tam-data` using the C11 benchmark harness in [`bench/bench_tam_data.c`](../bench/bench_tam_data.c) and tracks optimization targets for `v1.0.1` and `v1.1.0`.
+This document records reproducible performance baselines for `tam-data` using the C17 benchmark harness in [`bench/bench_tam_data.c`](../bench/bench_tam_data.c) and tracks optimization targets for `v1.0.1` and `v1.1.0`.
 
 ## Running the Harness
 
@@ -17,7 +17,7 @@ make bench
 
 ## Methodology
 
-- **Build:** Release `-O2 -std=c11` (`build/tam-data` and `build/bench_tam-data`, no sanitizers).
+- **Build:** Release `-O2 -std=c17` (`build/tam-data` and `build/bench_tam-data`, no sanitizers).
 - **Startup Latency (`0–2 ms` primary target):**
   - **Primary metric (`pty-first-frame`):** Parent opens a 24×80 PTY via `posix_openpt()`, forks/execs `tam-data` with `TERM=xterm-256color`, measures `CLOCK_MONOTONIC` elapsed time until the first rendered frame bytes arrive on the PTY master fd, then sends `'q'` and reaps the child via `wait4()`.
   - **Secondary metric (`cli`):** `fork()` + `execvp()` + `wait4()` wall time for `--version`, `-b --demo`, and `-b small.csv`.

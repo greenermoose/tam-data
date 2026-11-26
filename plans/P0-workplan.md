@@ -6,7 +6,7 @@ This workplan defines the concrete engineering tasks, module boundaries, data st
 
 ## 1. Phase 0 Objective
 
-Deliver a self-contained, warning-free, sanitizer-clean C11 foundation for `tam-data` that:
+Deliver a self-contained, warning-free, sanitizer-clean C17 foundation for `tam-data` that:
 1. Links statically against `libtam` (`>= 0.4.0`) with **zero external shared library dependencies beyond `libc`**.
 2. Provides a double-buffered terminal compositor (`td_term`) that runs cleanly on both bare Linux virtual consoles (`TERM=linux`, `console_codes(4)`) and graphical terminal emulators (`foot`, `xterm-256color`, `tmux-256color`).
 3. Implements the multi-key input state machine (`td_input`) for VisiData prefix chords (`g`, `z`, `gz`), special keys, and bottom-line prompt editing.
@@ -54,7 +54,7 @@ Deliver a self-contained, warning-free, sanitizer-clean C11 foundation for `tam-
 
 - **Compiler & Flags:**
   - `CC ?= cc`
-  - `CFLAGS ?= -O2 -Wall -Wextra -Wpedantic -Werror -std=c11`
+  - `CFLAGS ?= -O2 -Wall -Wextra -Wpedantic -Werror -std=c17`
   - Feature macros: `-D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE` (matching `tam.h`).
 - **`libtam` Discovery:**
   - Resolve `libtam` (`>= 0.4.0`) via `pkg-config libtam` or `LIBTAM_PREFIX` (with a clear `libtam-check` preflight rule matching `tam/Makefile`).
@@ -185,7 +185,7 @@ Deliver a self-contained, warning-free, sanitizer-clean C11 foundation for `tam-
 
 ## 5. Phase 0 Completion Criteria (Exit Gate to Phase 1)
 
-- [ ] `make` builds `build/tam-data` with zero warnings under `-Wall -Wextra -Wpedantic -Werror -std=c11`.
+- [ ] `make` builds `build/tam-data` with zero warnings under `-Wall -Wextra -Wpedantic -Werror -std=c17`.
 - [ ] `ldd build/tam-data` shows only standard C runtime libraries (`libc.so`, `ld-linux`), with `libtam.a` statically linked.
 - [ ] `make test` passes 100% of unit tests (`arena`, `val`, `sheet`, `term`, `input`) with AddressSanitizer and UndefinedBehaviorSanitizer enabled and zero memory leaks.
 - [ ] `build/tam-data --version` and `build/tam-data --help` exit `0` with clean output.

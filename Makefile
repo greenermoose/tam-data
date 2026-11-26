@@ -1,12 +1,12 @@
 # tam-data - terminal spreadsheet multitool
 #
-# Phase 0: strict C11 build linking libtam statically, plus an ASan/UBSan
+# Phase 0: strict C17 build linking libtam statically, plus an ASan/UBSan
 # unit-test harness. libtam 0.10.0 or later is discovered with
 # `pkg-config libtam`; set LIBTAM_PREFIX (or LIBTAM_CFLAGS/LIBTAM_LIBS) for a
 # prefix outside pkg-config's default search path.
 
 CC       ?= cc
-CFLAGS   ?= -O2 -Wall -Wextra -Wpedantic -Werror -std=c11
+CFLAGS   ?= -O2 -Wall -Wextra -Wpedantic -Werror -std=c17
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -Isrc
 
 # When Nix is detected (e.g. Tamlinux with Home Manager, where ~/.local/bin is

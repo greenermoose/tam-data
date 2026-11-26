@@ -9,7 +9,7 @@ This document outlines the architectural plan and phased roadmap for `tam-data`:
 ## Architectural Principles
 
 1. **Zero Python, Minimal Dependencies:**
-   - Written in standard C11/POSIX, linking statically against `libtam` (`tam_str`, `tam_fs`, `tam_path`, `tam_exec`, `tam_ini`, `tam_vt`).
+   - Written in standard C17/POSIX, linking statically against `libtam` (`tam_str`, `tam_fs`, `tam_path`, `tam_exec`, `tam_ini`, `tam_vt`).
    - No Python interpreter, no GLib, and no heavy runtime dependencies.
 2. **First-Class Linux VT & Terminal Compatibility:**
    - Direct `termios` and escape-sequence rendering (building on `libtam` and the terminal engine patterns established in `tam`).
@@ -176,7 +176,7 @@ This document outlines the architectural plan and phased roadmap for `tam-data`:
 **Goal:** Establish reproducible performance baselines and eliminate the highest-impact load and aggregation bottlenecks without changing data structures or CLI/file interfaces.
 
 - [x] **Reproducible Benchmark Harness (`bench/bench_tam_data.c`, `docs/BENCHMARKS.md`):**
-  - Zero-dependency C11 runner (`make bench`, `make bench-quick`) measuring warm/cold PTY first-frame startup, `100k`/`1M`-row CSV/TSV/JSONL load time and isolated `ru_maxrss`, and core analytical operations.
+  - Zero-dependency C17 runner (`make bench`, `make bench-quick`) measuring warm/cold PTY first-frame startup, `100k`/`1M`-row CSV/TSV/JSONL load time and isolated `ru_maxrss`, and core analytical operations.
   - Recorded `v1.0.0` baselines: `0.81–1.01 ms` warm PTY startup (`~2.4 ms` cold), `141.9 ms` / `202.1 MiB` RSS for `1M.csv`, `2071.7 ms` / `1037.6 MiB` RSS for `1M.jsonl`, and `4464.2 ms` for `1M` `describe_sheet`.
 - [ ] **Streaming JSONL Loader (`src/json.c`):**
   - Replace full-file `tam_fs_read_file()` + `jval_t` AST array buffering with `mmap` + line-by-line parsing into a reusable scratch arena and indexed column lookup.

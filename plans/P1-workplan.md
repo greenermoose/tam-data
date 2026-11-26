@@ -11,7 +11,7 @@ Turn the Phase 0 foundation into a functional tabular data explorer and editor c
 2. Enhance the sheet viewport and VisiData status bar with cached dynamic column widths, right-aligned numeric formatting, error cell styling, pinned key columns (`!`), and live cursor coordinate display (`r/c`).
 3. Complete core Phase 1 navigation and column manipulation: value jumps (`<`, `>`), blank-cell jumps (`{`, `}`), column reordering (`H`, `L`), bulk/manual column width controls (`_`, `g_`, `z_`, `gv`), column renaming (`^`), and type conversion (`#`, `%`, `$`, `@`, `~`, `z~`).
 4. Export and save sheets atomically to `.csv` or `.tsv` via `Ctrl+S` (`tam_fs_write_atomic`), respecting visible columns, column ordering, and `row_order` indirection.
-5. Maintain 100% warning-free C11 compilation, static `libtam` linkage, and leak-free `ASan`/`UBSan` test coverage.
+5. Maintain 100% warning-free C17 compilation, static `libtam` linkage, and leak-free `ASan`/`UBSan` test coverage.
 
 ---
 
@@ -215,7 +215,7 @@ Turn the Phase 0 foundation into a functional tabular data explorer and editor c
 
 ## 5. Phase 1 Completion Criteria (Exit Gate to Phase 2)
 
-- [ ] `make` builds `build/tam-data` with zero warnings under `-Wall -Wextra -Wpedantic -Werror -std=c11`.
+- [ ] `make` builds `build/tam-data` with zero warnings under `-Wall -Wextra -Wpedantic -Werror -std=c17`.
 - [ ] `ldd build/tam-data` shows only standard C runtime libraries (`libc.so`, `ld-linux`), with `libtam.a` statically linked.
 - [ ] `make test` passes 100% of unit tests (`arena`, `val`, `sheet`, `csv`, `term`, `input`) under AddressSanitizer and UndefinedBehaviorSanitizer with zero memory leaks.
 - [ ] `build/tam-data file.csv` and `build/tam-data file.tsv` open files via `mmap` and render headers, types, and rows accurately.

@@ -10,8 +10,8 @@ Build on the Phase 1 CSV/TSV viewer MVP (`v0.2.0`) to turn `tam-data` into an in
 1. Decouple physical row storage (`phys_nrows`) from active visible row indices (`nrows` via `row_order[]`) so sorting and row deletion cooperate cleanly with the `sel_bits` selection bitset.
 2. Implement POSIX extended regular expression (`<regex.h>`) row selection (`|`, `\`, `g|`, `g\`) and interactive forward/backward search (`/`, `?`, `g/`, `g?`, `n`, `N`).
 3. Implement row deletion (`d`, `gd`) and filtered sheet extraction (`"`), deep-copying extracted slices into an independent child sheet's `td_arena_t` and warning `"no rows selected"` when `nselected == 0`.
-4. Implement a standard C11 stable merge sort over `row_order[]` for single-column (`[`, `]`) and multi-column key sorting (`g[`, `g]`, falling back to `cursor_col` when no key columns are pinned, and reversing strict `td_val_cmp()` order on descending so `TD_TYPE_NULL` flips to last).
-5. Maintain zero-warning `-std=c11 -Wall -Wextra -Wpedantic -Werror` compilation, static `libtam` linkage, and 100% leak-free `ASan`/`UBSan` test coverage.
+4. Implement a standard C17 stable merge sort over `row_order[]` for single-column (`[`, `]`) and multi-column key sorting (`g[`, `g]`, falling back to `cursor_col` when no key columns are pinned, and reversing strict `td_val_cmp()` order on descending so `TD_TYPE_NULL` flips to last).
+5. Maintain zero-warning `-std=c17 -Wall -Wextra -Wpedantic -Werror` compilation, static `libtam` linkage, and 100% leak-free `ASan`/`UBSan` test coverage.
 
 ---
 
@@ -60,7 +60,7 @@ Build on the Phase 1 CSV/TSV viewer MVP (`v0.2.0`) to turn `tam-data` into an in
 
 ### W4: Stable Typed Sorting (`src/sheet.*`)
 
-- Implement a standard C11 stable merge sort over `s->row_order` with explicit `td_sort_ctx_t` context (no `qsort_r` dependency).
+- Implement a standard C17 stable merge sort over `s->row_order` with explicit `td_sort_ctx_t` context (no `qsort_r` dependency).
 - Compare evaluated cells (`TD_TYPE_ANY` coerced on demand via `td_val_parse()` to `col->type`) using `td_val_cmp()`, inverting the sign for descending order (`TD_TYPE_NULL` sorts first ascending and flips to last descending).
 - Public API in `src/sheet.h`:
   - `bool td_sheet_sort_cols(td_sheet_t *s, const size_t *cols, size_t ncols, bool desc);`
@@ -83,7 +83,7 @@ Build on the Phase 1 CSV/TSV viewer MVP (`v0.2.0`) to turn `tam-data` into an in
 
 ## 4. Phase 2 Completion Criteria (Exit Gate to Phase 3)
 
-- [ ] `make` builds `build/tam-data` (`0.3.0`) with zero warnings under `-Wall -Wextra -Wpedantic -Werror -std=c11`.
+- [ ] `make` builds `build/tam-data` (`0.3.0`) with zero warnings under `-Wall -Wextra -Wpedantic -Werror -std=c17`.
 - [ ] `make test` passes 100% of unit tests (`arena`, `val`, `sheet`, `csv`, `term`, `input`) under `ASan` and `UBSan` with zero memory leaks.
 - [ ] Row selection (`s`, `u`, `t`, `gs`, `gu`, `gt`, `|`, `\`, `g|`, `g\`) operates accurately after sorting and row deletion.
 - [ ] Regex search (`/`, `?`, `g/`, `g?`, `n`, `N`) steps across matching rows/columns with wrap-around and clean invalid-regex handling.
