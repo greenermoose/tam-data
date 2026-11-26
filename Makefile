@@ -1,7 +1,7 @@
 # tam-data - terminal spreadsheet multitool
 #
 # Phase 0: strict C11 build linking libtam statically, plus an ASan/UBSan
-# unit-test harness. libtam 0.4.0 or later is discovered with
+# unit-test harness. libtam 0.10.0 or later is discovered with
 # `pkg-config libtam`; set LIBTAM_PREFIX (or LIBTAM_CFLAGS/LIBTAM_LIBS) for a
 # prefix outside pkg-config's default search path.
 
@@ -36,12 +36,12 @@ endif
 ifdef LIBTAM_PREFIX
 LIBTAM_CFLAGS ?= -I$(LIBTAM_PREFIX)/include
 LIBTAM_LIBS   ?= -L$(LIBTAM_PREFIX)/lib -ltam
-LIBTAM_ERROR  := $(if $(shell grep -s -l tam_exec_opts $(LIBTAM_PREFIX)/include/tam.h),,LIBTAM_PREFIX=$(LIBTAM_PREFIX) has no libtam 0.4.0 or later include/tam.h)
+LIBTAM_ERROR  := $(if $(shell grep -s -l tam_fd_read_all $(LIBTAM_PREFIX)/include/tam.h),,LIBTAM_PREFIX=$(LIBTAM_PREFIX) has no libtam 0.10.0 or later include/tam.h)
 else ifeq ($(origin LIBTAM_LIBS),undefined)
-LIBTAM_FOUND  := $(shell $(PKG_CONFIG) --atleast-version=0.4.0 libtam 2>/dev/null && echo yes)
+LIBTAM_FOUND  := $(shell $(PKG_CONFIG) --atleast-version=0.10.0 libtam 2>/dev/null && echo yes)
 LIBTAM_CFLAGS := $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --cflags libtam))
 LIBTAM_LIBS   := $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --libs libtam))
-LIBTAM_ERROR  := $(if $(LIBTAM_FOUND),,$(PKG_CONFIG) cannot find libtam 0.4.0 or later)
+LIBTAM_ERROR  := $(if $(LIBTAM_FOUND),,$(PKG_CONFIG) cannot find libtam 0.10.0 or later)
 endif
 
 LDFLAGS  ?=
@@ -129,7 +129,7 @@ $(BUILD)/.flags: FORCE | $(BUILD)
 libtam-check:
 ifneq ($(LIBTAM_ERROR),)
 	@printf '%s\n' 'tam-data: cannot build: $(LIBTAM_ERROR).' \
-		'  Install libtam 0.4.0 or later first:   make -C <libtam checkout> install PREFIX=<prefix>' \
+		'  Install libtam 0.10.0 or later first:   make -C <libtam checkout> install PREFIX=<prefix>' \
 		'  then let pkg-config see it:   export PKG_CONFIG_PATH=<prefix>/lib/pkgconfig' \
 		'  or name the prefix:   make LIBTAM_PREFIX=<prefix>' >&2
 	@exit 1

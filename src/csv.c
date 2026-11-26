@@ -763,7 +763,8 @@ bool td_csv_save_sheet(td_sheet_t *s, const char *path, char delimiter,
     }
 
     errno = 0;
-    ok = tam_fs_write_atomic(path, buf, tam_str_len(buf), 0644);
+    ok = tam_fs_write_atomic(path, buf, tam_str_len(buf),
+                             TAM_FS_KEEP_MODE, 0644) >= 0;
     saved_errno = errno;
     tam_str_free(buf);
 

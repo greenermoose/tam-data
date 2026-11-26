@@ -805,7 +805,7 @@ td_sheet_t *td_json_load_file(const char *path, bool jsonl,
         jerr(err, err_cap, "missing JSON path");
         return NULL;
     }
-    buf = tam_fs_read_file(path, &len);
+    buf = tam_fs_read(path, 0, &len);
     if (!buf) {
         if (err && err_cap > 0)
             snprintf(err, err_cap, "cannot read %s: %s", path, strerror(errno));
@@ -896,7 +896,8 @@ bool td_json_save_sheet(td_sheet_t *s, const char *path, bool jsonl,
         jerr(err, err_cap, "out of memory formatting JSON");
         return false;
     }
-    ok = tam_fs_write_atomic(path, out, tam_str_len(out), 0644);
+    ok = tam_fs_write_atomic(path, out, tam_str_len(out),
+                             TAM_FS_KEEP_MODE, 0644) >= 0;
     if (!ok && err && err_cap > 0)
         snprintf(err, err_cap, "failed to save %s: %s", path, strerror(errno));
     tam_str_free(out);

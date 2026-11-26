@@ -1,0 +1,34 @@
+W3 LIBTAM 0.10.0 (TAM-DATA 1.0.2)
+
+Date: 2026-11-26
+AI harness: Claude Code 2.1.332
+AI model: claude-opus-5-5
+
+
+GUIDANCE
+
+  Fred: "do 0.10.0" (libtam's 0.7 refactor, P1 0.10.0: fix the core
+  semantics and migrate every caller in the same slice).
+
+
+DONE
+
+  - Builds against libtam 0.10.0 (tam_fs_read, tam_fs_write_atomic with
+    flags); the Makefile requires 0.10.0.
+  - CSV, JSON and options saves keep the file's permissions and write
+    through symbolic links. Before, a save forced 0644.
+  - JSON, INI and fixed-width loads refuse a FIFO at once instead of
+    hanging.
+  - make test passes (1413 checks).
+
+
+FAILED
+
+  - Nothing.
+
+
+HANDOFF
+
+  - The 1.0.1 performance work is unchanged. From libtam review R2:
+    widths count code points, not cells, and the terminal stack
+    duplicates tam_tty and tam_key; both are later P1 slices.

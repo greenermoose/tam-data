@@ -327,7 +327,8 @@ bool td_options_save(const td_options_t *opts, const char *override_path,
         }
     }
 
-    ok = tam_fs_write_atomic(path, out, tam_str_len(out), 0644);
+    ok = tam_fs_write_atomic(path, out, tam_str_len(out),
+                             TAM_FS_KEEP_MODE, 0644) >= 0;
     if (!ok && err && err_cap > 0) {
         snprintf(err, err_cap, "failed to save %s: %s", path, strerror(errno));
     }

@@ -36,6 +36,7 @@ This document outlines the architectural plan and phased roadmap for `tam-data`:
 | **`v0.6.0`** | **Phase 5** | Embedded C expression engine (`td_expr`), computed/derived columns | Completed |
 | **`v1.0.0`** | **Phase 6** | Metasheets (`S`/`C`/`O`/Dir), command palette (`Space`/`Ctrl+H`), terminal plotting, extended formats | Completed |
 | **`v1.0.1`** | **Perf Patch** | Reproducible benchmark harness, streaming JSONL, single-pass `describe`, CSV pre-sizing | In Progress |
+| **`v1.0.2`** | **libtam 0.10.0** | Saving keeps a file's permissions and writes through symbolic links; loads refuse FIFOs instead of hanging | Completed |
 | **`v1.1.0`** | **Perf Minor** | String sort key caching, compact `td_val_t` cell layout, cold-start tuning | Planned |
 
 - **Patch Releases (`x.y.Z`)**: Bug fixes, terminal compatibility adjustments, performance enhancements, and sanitizer fixes without interface changes.

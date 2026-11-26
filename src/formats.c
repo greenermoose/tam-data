@@ -133,7 +133,7 @@ td_sheet_t *td_ini_load_file(const char *path, char *err, size_t err_cap)
         td_fmt_err(err, err_cap, "missing INI path");
         return NULL;
     }
-    buf = tam_fs_read_file(path, &len);
+    buf = tam_fs_read(path, 0, &len);
     if (!buf) {
         if (err && err_cap > 0)
             snprintf(err, err_cap, "cannot read %s: %s", path, strerror(errno));
@@ -362,7 +362,7 @@ td_sheet_t *td_fwf_load_file(const char *path, bool has_header,
         td_fmt_err(err, err_cap, "missing FWF path");
         return NULL;
     }
-    buf = tam_fs_read_file(path, &len);
+    buf = tam_fs_read(path, 0, &len);
     if (!buf) {
         if (err && err_cap > 0)
             snprintf(err, err_cap, "cannot read %s: %s", path, strerror(errno));
