@@ -43,7 +43,12 @@ KEEPING PLANS CURRENT
 
 IN THIS REPOSITORY
 
-  P0-workplan.md             Phase 0: foundation, build and terminal
-  P1-workplan.md             Phase 1: CSV/TSV MVP and grid navigation
-  P1-implementation-plan.md  Phase 1 v0.2.0: loaders and navigation
-  P2-workplan.md             Phase 2: selection, search and sorting
+  P0-workplan.md                0.1.0: foundation, build and terminal
+  P1-workplan.md                0.2.0: CSV/TSV MVP and grid navigation
+  P1-implementation-plan.md     0.2.0: detailed loader/navigation plan
+  P2-workplan.md                0.3.0: selection, search and sorting
+  P3-editing-and-cmdlog.md      0.4.0: editing, undo/redo, command log
+  P4-analytics-and-joins.md     0.5.0: aggregators, frequency, joins
+  P5-expressions.md             0.6.0: C expression engine and columns
+  P6-metasheets-and-v1.md       1.0.0: metasheets, plotting, loaders
+  P7-performance-and-libtam.md  1.0.1-1.1.0: benchmarks, perf, libtam

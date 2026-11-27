@@ -3,13 +3,13 @@ WHATNOW
 What tam-data is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-19, with W2
+Updated: 2026-11-26, with W5
 
 
 STATE
 
-  tam-data is a C11 rewrite of VisiData on libtam, for any terminal
-  including the Linux console. Branch dev, pushed. VERSION reads 1.0.1.
+  tam-data is a C17 rewrite of VisiData on libtam, for any terminal
+  including the Linux console. Branch dev, pushed. VERSION reads 1.0.3.
 
   Phases 0 to 6 are complete (1.0.0, 2026-11-13): CSV, TSV, JSON, JSONL,
   INI, fixed-width and process-table loaders; navigation, selection,
