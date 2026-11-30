@@ -1,0 +1,38 @@
+W7 PERFORMANCE 1.1.0
+
+Date: 2026-11-30
+AI harness: Cursor 3.32.4
+AI model: composer
+Commits: (filled at commit time)
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-grid"
+  Fred: "1 do all three remaining items"
+  Fred: "2 land as 1.1.0"
+  Fred: "Implement the plan as specified"
+
+DONE
+
+  - CSV: madvise(MADV_SEQUENTIAL) after mmap; td_sheet_reserve_rows from
+    a newline estimate in td_csv_load_mem.
+  - Describe: single-pass accumulator in td_agg_describe_sheet (count,
+    nulls, errors, distinct, min/max, sum, mean, median, stdev).
+  - JSONL: mmap regular files; per-line scratch arena parse; column-name
+    hash index; stream rows into the sheet without a whole-file AST.
+  - make test (1439 checks) and make smoke passed; make bench recorded
+    in docs/BENCHMARKS.md.
+  - VERSION 1.1.0; ROADMAP/P7/CHANGELOG/WHATNOW updated. Prior 1.1.0
+    roadmap items (sort keys, compact td_val_t) moved to 1.2.0.
+
+FAILED
+
+  - 1M.jsonl load time target ≤500 ms: measured 1478 ms (was 2071 ms).
+    Peak RSS target ≤300 MiB met (290.7 MiB).
+  - describe_sheet 1M target <1 s: measured 2207 ms (was 4464 ms).
+    Remaining timing work is listed under 1.2.0.
+
+HANDOFF
+
+  Next is 1.2.0: string sort key caching, compact td_val_t, cold-start,
+  and further JSONL/describe timing. See WHATNOW.

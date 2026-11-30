@@ -90,6 +90,62 @@ void test_formats(void)
         td_sheet_free(s);
     }
 
+    /* JSONL: mixed key order, nested object, final line without newline */
+    {
+        static const char jl[] =
+            "{\"b\": 1, \"a\": 2}\n"
+            "{\"a\": 3, \"nested\": {\"x\": 1}, \"b\": 4}";
+        td_sheet_t *s = td_json_load_mem("jl2", NULL, jl, sizeof(jl) - 1, true,
+                                         err, sizeof(err));
+        char buf[64];
+
+        TD_CHECK(s != NULL);
+        TD_CHECK_INT(s->nrows, 2);
+        TD_CHECK_INT(s->ncols, 3);
+        TD_CHECK_STR(s->cols[0].name, "b");
+        TD_CHECK_STR(s->cols[1].name, "a");
+        TD_CHECK_STR(s->cols[2].name, "nested");
+        TD_CHECK_INT(td_sheet_get_cell(s, 0, 0).as.i, 1);
+        TD_CHECK_INT(td_sheet_get_cell(s, 1, 1).as.i, 3);
+        td_val_format(td_sheet_get_cell(s, 1, 2), TD_TYPE_STR, buf, sizeof(buf));
+        TD_CHECK(strstr(buf, "\"x\"") != NULL);
+        td_sheet_free(s);
+    }
+
+    /* JSONL: CRLF, non-object line, malformed line keeps error text */
+    {
+        static const char jl[] =
+            "{\"k\": 1}\r\n"
+            "42\r\n"
+            "{\"k\": 3}\n";
+        td_sheet_t *s = td_json_load_mem("jl3", NULL, jl, sizeof(jl) - 1, true,
+                                         err, sizeof(err));
+        char buf[64];
+
+        TD_CHECK(s != NULL);
+        TD_CHECK_INT(s->nrows, 3);
+        TD_CHECK_STR(s->cols[0].name, "k");
+        TD_CHECK_INT(td_sheet_get_cell(s, 0, 0).as.i, 1);
+        /* Non-object lands in the value column. */
+        {
+            size_t value_col = SIZE_MAX;
+
+            for (size_t c = 0; c < s->ncols; c++) {
+                if (strcmp(s->cols[c].name, "value") == 0)
+                    value_col = c;
+            }
+            TD_CHECK(value_col != SIZE_MAX);
+            TD_CHECK_INT(td_sheet_get_cell(s, 1, value_col).as.i, 42);
+        }
+        (void)buf;
+        td_sheet_free(s);
+
+        err[0] = '\0';
+        s = td_json_load_mem("bad", NULL, "{", 1, true, err, sizeof(err));
+        TD_CHECK(s == NULL);
+        TD_CHECK(err[0] != '\0');
+    }
+
     /* INI via libtam */
     {
         static const char ini[] =

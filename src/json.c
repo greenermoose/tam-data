@@ -8,7 +8,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 
+#include "arena.h"
 #include "utf8.h"
 #include <tam_parse.h>
 
@@ -31,6 +34,7 @@ typedef struct {
 
 struct jval {
     jkind_t kind;
+    bool from_arena;
     union {
         bool b;
         int64_t i;
@@ -49,15 +53,44 @@ struct jval {
     } as;
 };
 
+typedef struct {
+    const char *p;
+    const char *end;
+    int depth;
+    char *err;
+    size_t err_cap;
+    td_arena_t *arena; /* when set, jvals/strings allocate here */
+} jparse_t;
+
 static void jerr(char *err, size_t cap, const char *msg)
 {
     if (err && cap > 0)
         snprintf(err, cap, "%s", msg ? msg : "");
 }
 
+static void *jalloc(jparse_t *jp, size_t n)
+{
+    if (jp && jp->arena)
+        return td_arena_alloc(jp->arena, n);
+    return malloc(n);
+}
+
+static void *jcalloc(jparse_t *jp, size_t n)
+{
+    if (jp && jp->arena)
+        return td_arena_calloc(jp->arena, n);
+    return calloc(1, n);
+}
+
+static void jfree_ptr(jparse_t *jp, void *p)
+{
+    if (!(jp && jp->arena))
+        free(p);
+}
+
 static void jval_free(jval_t *v)
 {
-    if (!v)
+    if (!v || v->from_arena)
         return;
     switch (v->kind) {
     case J_STR:
@@ -81,22 +114,16 @@ static void jval_free(jval_t *v)
     free(v);
 }
 
-static jval_t *jval_new(jkind_t kind)
+static jval_t *jval_new(jparse_t *jp, jkind_t kind)
 {
-    jval_t *v = calloc(1, sizeof(*v));
+    jval_t *v = jcalloc(jp, sizeof(*v));
 
-    if (v)
+    if (v) {
         v->kind = kind;
+        v->from_arena = jp && jp->arena;
+    }
     return v;
 }
-
-typedef struct {
-    const char *p;
-    const char *end;
-    int depth;
-    char *err;
-    size_t err_cap;
-} jparse_t;
 
 static void jskip_ws(jparse_t *jp)
 {
@@ -131,6 +158,23 @@ static int jhex4(const char *p, uint32_t *out)
     return 0;
 }
 
+static char *jstrdup(jparse_t *jp, const char *s)
+{
+    size_t n;
+    char *out;
+
+    if (!s)
+        return NULL;
+    if (jp && jp->arena)
+        return td_arena_strdup(jp->arena, s);
+    n = strlen(s);
+    out = malloc(n + 1);
+    if (!out)
+        return NULL;
+    memcpy(out, s, n + 1);
+    return out;
+}
+
 static char *jparse_string_raw(jparse_t *jp)
 {
     tam_str_t s;
@@ -148,7 +192,7 @@ static char *jparse_string_raw(jparse_t *jp)
         unsigned char c = (unsigned char)*jp->p++;
 
         if (c == '"') {
-            char *out = strdup(s);
+            char *out = jstrdup(jp, s);
 
             tam_str_free(s);
             return out;
@@ -277,7 +321,7 @@ static jval_t *jparse_number(jparse_t *jp)
         int64_t iv = 0;
 
         if (tam_parse_i64(buf, len, 10, 0, &iv) == 0) {
-            v = jval_new(J_INT);
+            v = jval_new(jp, J_INT);
             if (v)
                 v->as.i = (int64_t)iv;
             return v;
@@ -291,11 +335,63 @@ static jval_t *jparse_number(jparse_t *jp)
             jerr(jp->err, jp->err_cap, "invalid JSON number");
             return NULL;
         }
-        v = jval_new(J_FLOAT);
+        v = jval_new(jp, J_FLOAT);
         if (v)
             v->as.d = dv;
         return v;
     }
+}
+
+static bool jarr_push(jparse_t *jp, jval_t *arr, jval_t *item)
+{
+    if (arr->as.arr.len == arr->as.arr.cap) {
+        size_t ncap = arr->as.arr.cap ? arr->as.arr.cap * 2 : 8;
+        jval_t **ni;
+
+        if (jp->arena) {
+            ni = jalloc(jp, ncap * sizeof(*ni));
+            if (!ni)
+                return false;
+            if (arr->as.arr.items && arr->as.arr.len > 0)
+                memcpy(ni, arr->as.arr.items,
+                       arr->as.arr.len * sizeof(*ni));
+        } else {
+            ni = realloc(arr->as.arr.items, ncap * sizeof(*ni));
+            if (!ni)
+                return false;
+        }
+        arr->as.arr.items = ni;
+        arr->as.arr.cap = ncap;
+    }
+    arr->as.arr.items[arr->as.arr.len++] = item;
+    return true;
+}
+
+static bool jobj_push(jparse_t *jp, jval_t *obj, char *key, jval_t *val)
+{
+    if (obj->as.obj.len == obj->as.obj.cap) {
+        size_t ncap = obj->as.obj.cap ? obj->as.obj.cap * 2 : 8;
+        jkv_t *np;
+
+        if (jp->arena) {
+            np = jalloc(jp, ncap * sizeof(*np));
+            if (!np)
+                return false;
+            if (obj->as.obj.pairs && obj->as.obj.len > 0)
+                memcpy(np, obj->as.obj.pairs,
+                       obj->as.obj.len * sizeof(*np));
+        } else {
+            np = realloc(obj->as.obj.pairs, ncap * sizeof(*np));
+            if (!np)
+                return false;
+        }
+        obj->as.obj.pairs = np;
+        obj->as.obj.cap = ncap;
+    }
+    obj->as.obj.pairs[obj->as.obj.len].key = key;
+    obj->as.obj.pairs[obj->as.obj.len].val = val;
+    obj->as.obj.len++;
+    return true;
 }
 
 static jval_t *jparse_array(jparse_t *jp)
@@ -308,7 +404,7 @@ static jval_t *jparse_array(jparse_t *jp)
     }
     jp->depth++;
     jp->p++; /* '[' */
-    arr = jval_new(J_ARR);
+    arr = jval_new(jp, J_ARR);
     if (!arr) {
         jp->depth--;
         return NULL;
@@ -329,20 +425,12 @@ static jval_t *jparse_array(jparse_t *jp)
             jp->depth--;
             return NULL;
         }
-        if (arr->as.arr.len == arr->as.arr.cap) {
-            size_t ncap = arr->as.arr.cap ? arr->as.arr.cap * 2 : 8;
-            jval_t **ni = realloc(arr->as.arr.items, ncap * sizeof(*ni));
-
-            if (!ni) {
-                jval_free(item);
-                jval_free(arr);
-                jp->depth--;
-                return NULL;
-            }
-            arr->as.arr.items = ni;
-            arr->as.arr.cap = ncap;
+        if (!jarr_push(jp, arr, item)) {
+            jval_free(item);
+            jval_free(arr);
+            jp->depth--;
+            return NULL;
         }
-        arr->as.arr.items[arr->as.arr.len++] = item;
 
         jskip_ws(jp);
         if (jp->p < jp->end && *jp->p == ',') {
@@ -373,7 +461,7 @@ static jval_t *jparse_object(jparse_t *jp)
     }
     jp->depth++;
     jp->p++; /* '{' */
-    obj = jval_new(J_OBJ);
+    obj = jval_new(jp, J_OBJ);
     if (!obj) {
         jp->depth--;
         return NULL;
@@ -399,7 +487,7 @@ static jval_t *jparse_object(jparse_t *jp)
         }
         jskip_ws(jp);
         if (jp->p >= jp->end || *jp->p != ':') {
-            free(key);
+            jfree_ptr(jp, key);
             jerr(jp->err, jp->err_cap, "expected ':' in JSON object");
             jval_free(obj);
             jp->depth--;
@@ -408,29 +496,19 @@ static jval_t *jparse_object(jparse_t *jp)
         jp->p++;
         val = jparse_value(jp);
         if (!val) {
-            free(key);
+            jfree_ptr(jp, key);
             jval_free(obj);
             jp->depth--;
             return NULL;
         }
 
-        if (obj->as.obj.len == obj->as.obj.cap) {
-            size_t ncap = obj->as.obj.cap ? obj->as.obj.cap * 2 : 8;
-            jkv_t *np = realloc(obj->as.obj.pairs, ncap * sizeof(*np));
-
-            if (!np) {
-                free(key);
-                jval_free(val);
-                jval_free(obj);
-                jp->depth--;
-                return NULL;
-            }
-            obj->as.obj.pairs = np;
-            obj->as.obj.cap = ncap;
+        if (!jobj_push(jp, obj, key, val)) {
+            jfree_ptr(jp, key);
+            jval_free(val);
+            jval_free(obj);
+            jp->depth--;
+            return NULL;
         }
-        obj->as.obj.pairs[obj->as.obj.len].key = key;
-        obj->as.obj.pairs[obj->as.obj.len].val = val;
-        obj->as.obj.len++;
 
         jskip_ws(jp);
         if (jp->p < jp->end && *jp->p == ',') {
@@ -465,9 +543,9 @@ static jval_t *jparse_value(jparse_t *jp)
 
         if (!str)
             return NULL;
-        v = jval_new(J_STR);
+        v = jval_new(jp, J_STR);
         if (!v) {
-            free(str);
+            jfree_ptr(jp, str);
             return NULL;
         }
         v->as.s = str;
@@ -479,7 +557,7 @@ static jval_t *jparse_value(jparse_t *jp)
         return jparse_array(jp);
     case 't':
         if (jp->end - jp->p >= 4 && memcmp(jp->p, "true", 4) == 0) {
-            jval_t *v = jval_new(J_BOOL);
+            jval_t *v = jval_new(jp, J_BOOL);
 
             jp->p += 4;
             if (v)
@@ -489,7 +567,7 @@ static jval_t *jparse_value(jparse_t *jp)
         break;
     case 'f':
         if (jp->end - jp->p >= 5 && memcmp(jp->p, "false", 5) == 0) {
-            jval_t *v = jval_new(J_BOOL);
+            jval_t *v = jval_new(jp, J_BOOL);
 
             jp->p += 5;
             if (v)
@@ -500,7 +578,7 @@ static jval_t *jparse_value(jparse_t *jp)
     case 'n':
         if (jp->end - jp->p >= 4 && memcmp(jp->p, "null", 4) == 0) {
             jp->p += 4;
-            return jval_new(J_NULL);
+            return jval_new(jp, J_NULL);
         }
         break;
     default:
@@ -607,13 +685,96 @@ static td_val_t jval_to_td(td_sheet_t *s, const jval_t *v)
     }
 }
 
-static size_t jsheet_find_or_add_col(td_sheet_t *s, const char *name)
+typedef struct {
+    size_t *buckets; /* 0 = empty, else col_idx + 1 */
+    size_t nbuckets;
+} jcol_index_t;
+
+static uint64_t jname_hash(const char *name)
 {
+    uint64_t h = 14695981039346656037ull;
+
+    if (!name)
+        return h;
+    for (const unsigned char *p = (const unsigned char *)name; *p; p++) {
+        h ^= (uint64_t)*p;
+        h *= 1099511628211ull;
+    }
+    return h;
+}
+
+static void jcol_index_init(jcol_index_t *idx)
+{
+    memset(idx, 0, sizeof(*idx));
+}
+
+static void jcol_index_free(jcol_index_t *idx)
+{
+    if (!idx)
+        return;
+    free(idx->buckets);
+    memset(idx, 0, sizeof(*idx));
+}
+
+static bool jcol_index_rehash(jcol_index_t *idx, const td_sheet_t *s,
+                              size_t new_cap)
+{
+    size_t *buckets = calloc(new_cap, sizeof(*buckets));
+
+    if (!buckets)
+        return false;
     for (size_t c = 0; c < s->ncols; c++) {
+        uint64_t h = jname_hash(s->cols[c].name);
+        size_t mask = new_cap - 1;
+        size_t slot = (size_t)h & mask;
+
+        while (buckets[slot] != 0)
+            slot = (slot + 1) & mask;
+        buckets[slot] = c + 1;
+    }
+    free(idx->buckets);
+    idx->buckets = buckets;
+    idx->nbuckets = new_cap;
+    return true;
+}
+
+static size_t jsheet_find_or_add_col(td_sheet_t *s, jcol_index_t *idx,
+                                     const char *name)
+{
+    uint64_t h;
+    size_t mask;
+    size_t slot;
+    size_t col;
+
+    if (!s || !name)
+        return SIZE_MAX;
+    if (!idx->nbuckets) {
+        if (!jcol_index_rehash(idx, s, 64))
+            return SIZE_MAX;
+    }
+    if (s->ncols * 2 >= idx->nbuckets) {
+        size_t ncap = idx->nbuckets ? idx->nbuckets * 2 : 64;
+
+        if (!jcol_index_rehash(idx, s, ncap))
+            return SIZE_MAX;
+    }
+
+    h = jname_hash(name);
+    mask = idx->nbuckets - 1;
+    slot = (size_t)h & mask;
+    while (idx->buckets[slot] != 0) {
+        size_t c = idx->buckets[slot] - 1;
+
         if (strcmp(s->cols[c].name, name) == 0)
             return c;
+        slot = (slot + 1) & mask;
     }
-    return td_sheet_add_col(s, name, TD_TYPE_ANY, -TD_AUTO_WIDTH_CAP);
+
+    col = td_sheet_add_col(s, name, TD_TYPE_ANY, -TD_AUTO_WIDTH_CAP);
+    if (col == SIZE_MAX)
+        return SIZE_MAX;
+    idx->buckets[slot] = col + 1;
+    return col;
 }
 
 static void jsheet_infer_col_types(td_sheet_t *s)
@@ -646,14 +807,44 @@ static void jsheet_infer_col_types(td_sheet_t *s)
     }
 }
 
+static bool jrow_into_sheet(td_sheet_t *s, jcol_index_t *idx, jval_t *row)
+{
+    size_t ridx = td_sheet_add_row(s);
+
+    if (ridx == SIZE_MAX)
+        return false;
+    if (!row)
+        return true;
+    if (row->kind == J_OBJ) {
+        for (size_t k = 0; k < row->as.obj.len; k++) {
+            size_t col = jsheet_find_or_add_col(s, idx,
+                                                row->as.obj.pairs[k].key);
+
+            if (col == SIZE_MAX)
+                return false;
+            td_sheet_set_cell(s, ridx, col,
+                              jval_to_td(s, row->as.obj.pairs[k].val));
+        }
+    } else {
+        size_t col = jsheet_find_or_add_col(s, idx, "value");
+
+        if (col == SIZE_MAX)
+            return false;
+        td_sheet_set_cell(s, ridx, col, jval_to_td(s, row));
+    }
+    return true;
+}
+
 static td_sheet_t *jrows_to_sheet(const char *name, const char *source_path,
                                   jval_t *const *rows, size_t nrows)
 {
     td_sheet_t *s = td_sheet_new(name, source_path);
+    jcol_index_t idx;
     bool any_obj = false;
 
     if (!s)
         return NULL;
+    jcol_index_init(&idx);
 
     for (size_t i = 0; i < nrows; i++) {
         if (rows[i] && rows[i]->kind == J_OBJ) {
@@ -664,40 +855,17 @@ static td_sheet_t *jrows_to_sheet(const char *name, const char *source_path,
 
     if (any_obj) {
         for (size_t i = 0; i < nrows; i++) {
-            jval_t *row = rows[i];
-            size_t ridx = td_sheet_add_row(s);
-
-            if (ridx == SIZE_MAX) {
+            if (!jrow_into_sheet(s, &idx, rows[i])) {
+                jcol_index_free(&idx);
                 td_sheet_free(s);
                 return NULL;
-            }
-            if (!row)
-                continue;
-            if (row->kind == J_OBJ) {
-                for (size_t k = 0; k < row->as.obj.len; k++) {
-                    size_t col = jsheet_find_or_add_col(s, row->as.obj.pairs[k].key);
-
-                    if (col == SIZE_MAX) {
-                        td_sheet_free(s);
-                        return NULL;
-                    }
-                    td_sheet_set_cell(s, ridx, col,
-                                      jval_to_td(s, row->as.obj.pairs[k].val));
-                }
-            } else {
-                size_t col = jsheet_find_or_add_col(s, "value");
-
-                if (col == SIZE_MAX) {
-                    td_sheet_free(s);
-                    return NULL;
-                }
-                td_sheet_set_cell(s, ridx, col, jval_to_td(s, row));
             }
         }
     } else {
         size_t col = td_sheet_add_col(s, "value", TD_TYPE_ANY, -TD_AUTO_WIDTH_CAP);
 
         if (col == SIZE_MAX) {
+            jcol_index_free(&idx);
             td_sheet_free(s);
             return NULL;
         }
@@ -705,6 +873,7 @@ static td_sheet_t *jrows_to_sheet(const char *name, const char *source_path,
             size_t ridx = td_sheet_add_row(s);
 
             if (ridx == SIZE_MAX) {
+                jcol_index_free(&idx);
                 td_sheet_free(s);
                 return NULL;
             }
@@ -712,16 +881,32 @@ static td_sheet_t *jrows_to_sheet(const char *name, const char *source_path,
         }
     }
 
+    jcol_index_free(&idx);
     jsheet_infer_col_types(s);
     td_sheet_set_undo_recording(s, true);
     return s;
+}
+
+static size_t jestimate_jsonl_rows(const char *buf, size_t len)
+{
+    size_t newlines = 0;
+    size_t records;
+
+    for (size_t i = 0; i < len; i++) {
+        if (buf[i] == '\n')
+            newlines++;
+    }
+    records = newlines;
+    if (len > 0 && buf[len - 1] != '\n')
+        records++;
+    return records;
 }
 
 td_sheet_t *td_json_load_mem(const char *name, const char *source_path,
                              const char *buf, size_t len, bool jsonl,
                              char *err, size_t err_cap)
 {
-    jparse_t jp = { buf, buf + len, 0, err, err_cap };
+    jparse_t jp = { buf, buf + len, 0, err, err_cap, NULL };
     td_sheet_t *s = NULL;
 
     if (!buf && len > 0) {
@@ -730,9 +915,28 @@ td_sheet_t *td_json_load_mem(const char *name, const char *source_path,
     }
 
     if (jsonl) {
-        jval_t **items = NULL;
-        size_t n = 0;
-        size_t cap = 0;
+        td_arena_t scratch;
+        jcol_index_t idx;
+        size_t est;
+
+        td_arena_init(&scratch, 0);
+        jcol_index_init(&idx);
+        jp.arena = &scratch;
+
+        s = td_sheet_new(name ? name : "jsonl",
+                         source_path ? source_path : "");
+        if (!s) {
+            td_arena_free(&scratch);
+            jerr(err, err_cap, "out of memory");
+            return NULL;
+        }
+        est = jestimate_jsonl_rows(buf, len);
+        if (est > 0 && !td_sheet_reserve_rows(s, est)) {
+            td_sheet_free(s);
+            td_arena_free(&scratch);
+            jerr(err, err_cap, "out of memory");
+            return NULL;
+        }
 
         while (jp.p < jp.end) {
             jval_t *v;
@@ -742,31 +946,25 @@ td_sheet_t *td_json_load_mem(const char *name, const char *source_path,
                 break;
             v = jparse_value(&jp);
             if (!v) {
-                for (size_t i = 0; i < n; i++)
-                    jval_free(items[i]);
-                free(items);
+                jcol_index_free(&idx);
+                td_sheet_free(s);
+                td_arena_free(&scratch);
                 return NULL;
             }
-            if (n == cap) {
-                size_t ncap = cap ? cap * 2 : 16;
-                jval_t **ni = realloc(items, ncap * sizeof(*ni));
-
-                if (!ni) {
-                    jval_free(v);
-                    for (size_t i = 0; i < n; i++)
-                        jval_free(items[i]);
-                    free(items);
-                    return NULL;
-                }
-                items = ni;
-                cap = ncap;
+            if (!jrow_into_sheet(s, &idx, v)) {
+                jcol_index_free(&idx);
+                td_sheet_free(s);
+                td_arena_free(&scratch);
+                jerr(err, err_cap, "out of memory");
+                return NULL;
             }
-            items[n++] = v;
+            td_arena_reset(&scratch);
         }
-        s = jrows_to_sheet(name ? name : "jsonl", source_path, items, n);
-        for (size_t i = 0; i < n; i++)
-            jval_free(items[i]);
-        free(items);
+
+        jcol_index_free(&idx);
+        td_arena_free(&scratch);
+        jsheet_infer_col_types(s);
+        td_sheet_set_undo_recording(s, true);
         return s;
     }
 
@@ -791,24 +989,79 @@ td_sheet_t *td_json_load_mem(const char *name, const char *source_path,
     }
 }
 
+static const char *td_json_basename(const char *path)
+{
+    const char *slash;
+
+    if (!path || !path[0])
+        return "json";
+    slash = strrchr(path, '/');
+    if (slash && slash[1])
+        return slash + 1;
+    return path;
+}
+
 td_sheet_t *td_json_load_file(const char *path, bool jsonl,
                               char *err, size_t err_cap)
 {
+    struct stat st;
+    td_sheet_t *s;
     size_t len = 0;
     char *buf;
-    td_sheet_t *s;
 
     if (!path) {
         jerr(err, err_cap, "missing JSON path");
         return NULL;
     }
+
+    /* Prefer mmap for regular files. Use stat (not open) first so FIFOs and
+     * pipes are not opened early and then abandoned before the stream read. */
+    if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 &&
+        (uint64_t)st.st_size <= SIZE_MAX) {
+        int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOCTTY);
+        size_t map_len;
+        void *base;
+
+        if (fd < 0) {
+            if (err && err_cap > 0)
+                snprintf(err, err_cap, "cannot read %s: %s", path,
+                         strerror(errno));
+            return NULL;
+        }
+        map_len = (size_t)st.st_size;
+        base = mmap(NULL, map_len, PROT_READ, MAP_PRIVATE, fd, 0);
+        close(fd);
+        if (base == MAP_FAILED) {
+            if (err && err_cap > 0)
+                snprintf(err, err_cap, "cannot mmap %s: %s", path,
+                         strerror(errno));
+            return NULL;
+        }
+        (void)madvise(base, map_len, MADV_SEQUENTIAL);
+        s = td_json_load_mem(td_json_basename(path), path, (const char *)base,
+                             map_len, jsonl, err, err_cap);
+        if (!s) {
+            munmap(base, map_len);
+            return NULL;
+        }
+        s->mmap_base = base;
+        s->mmap_len = map_len;
+        return s;
+    }
+
     buf = td_read_input(path, &len);
     if (!buf) {
         if (err && err_cap > 0)
             snprintf(err, err_cap, "cannot read %s: %s", path, strerror(errno));
         return NULL;
     }
-    s = td_json_load_mem(path, path, buf, len, jsonl, err, err_cap);
+    s = td_json_load_mem(td_json_basename(path), path, buf, len, jsonl, err,
+                         err_cap);
+    if (!s) {
+        free(buf);
+        return NULL;
+    }
+    /* JSON copies strings into the sheet arena; free the temporary buffer. */
     free(buf);
     return s;
 }

@@ -626,7 +626,7 @@ static void run_load_suite(const bench_cfg_t *cfg)
                         BENCH_DIR "/100k_quoted.csv", LOAD_CSV);
     bench_load_isolated("100k.tsv (strict_tsv)", "100k",
                         BENCH_DIR "/100k.tsv", LOAD_TSV);
-    bench_load_isolated("100k.jsonl (heap+ast)", "100k",
+    bench_load_isolated("100k.jsonl (mmap+stream)", "100k",
                         BENCH_DIR "/100k.jsonl", LOAD_JSONL);
     bench_load_isolated("100k.csv (fd/stdin)", "100k",
                         BENCH_DIR "/100k.csv", LOAD_CSV_FD);
@@ -635,7 +635,7 @@ static void run_load_suite(const bench_cfg_t *cfg)
         bench_load_isolated("1M.csv (mmap)", "1M", BENCH_DIR "/1M.csv", LOAD_CSV);
         bench_load_isolated("1M.tsv (strict_tsv)", "1M",
                             BENCH_DIR "/1M.tsv", LOAD_TSV);
-        bench_load_isolated("1M.jsonl (heap+ast)", "1M",
+        bench_load_isolated("1M.jsonl (mmap+stream)", "1M",
                             BENCH_DIR "/1M.jsonl", LOAD_JSONL);
         bench_load_isolated("1M.csv (fd/stdin)", "1M",
                             BENCH_DIR "/1M.csv", LOAD_CSV_FD);

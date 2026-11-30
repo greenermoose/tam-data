@@ -3,8 +3,8 @@
 `tam-grid` is Tamlinux's pure-C17, zero-Python tabular data explorer and
 editor inspired by VisiData, built on `libtam`.
 
-- **Current version:** `1.0.5` (branch `dev`)
-- **Progress:** 7 of 8 phases done (P0–P6 done; P7 in progress)
+- **Current version:** `1.1.0` (branch `dev`)
+- **Progress:** 8 of 8 phases started (P0–P6 done; P7 partly done through 1.1.0)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions marked
   phases through `1.0.0`, post-1.0 patches fix defects/hotspots and minor
   versions add capabilities or structural performance improvements.
@@ -20,7 +20,7 @@ editor inspired by VisiData, built on `libtam`.
 | **P4** | 0.5.0 | Frequency tables, aggregation summaries, Describe sheet, pivot/melt, joins | [P4-analytics-and-joins.md](plans/P4-analytics-and-joins.md) | Done (2026-11-13) |
 | **P5** | 0.6.0 | Embedded C expression engine (`td_expr`) and derived/split columns | [P5-expressions.md](plans/P5-expressions.md) | Done (2026-11-13) |
 | **P6** | 1.0.0 | Metasheets, command palette/help, terminal plotting, extended format loaders | [P6-metasheets-and-v1.md](plans/P6-metasheets-and-v1.md) | Done (2026-11-13) |
-| **P7** | 1.0.1–1.1.0 | Benchmark harness, `libtam` safety fixes, and large-file performance optimization | [P7-performance-and-libtam.md](plans/P7-performance-and-libtam.md) | In progress |
+| **P7** | 1.0.1–1.2.0 | Benchmark harness, `libtam` safety fixes, and large-file performance optimization | [P7-performance-and-libtam.md](plans/P7-performance-and-libtam.md) | In progress |
 
 ## Phases and milestones
 
@@ -66,14 +66,18 @@ editor inspired by VisiData, built on `libtam`.
 | --- | --- | --- |
 | **1.0.0** | Metasheets (`S`/`C`/`O`/Dir), command palette/help (`Space`/`Ctrl+H`), Braille/ASCII plots, JSON/JSONL/INI/FWF/`--ps` | Done (2026-11-13) |
 
-### Phase P7: Performance and libtam hardening (1.0.1–1.1.0) — [P7-performance-and-libtam.md](plans/P7-performance-and-libtam.md)
+### Phase P7: Performance and libtam hardening (1.0.1–1.2.0) — [P7-performance-and-libtam.md](plans/P7-performance-and-libtam.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **1.0.1** | Benchmark harness (`make bench`, `docs/BENCHMARKS.md`, done); streaming JSONL, single-pass `describe`, CSV pre-sizing | In progress |
+| **1.0.1** | Benchmark harness (`make bench`, `docs/BENCHMARKS.md`) | Done (harness; load/agg work moved to 1.1.0) |
 | **1.0.2** | `libtam` 0.10.0: preserve permissions and write through symlinks on save; refuse FIFOs on load | Done (2026-11-26) |
 | **1.0.3** | `libtam` shared-code fixes: `SIGHUP` exits cleanly, JSON/INI/FWF load from pipes, `tam_write_all` output loop | Done (2026-11-26) |
-| **1.1.0** | String sort key caching, compact `td_val_t` cell layout, cold-start tuning | Planned |
+| **1.0.4** | Build and test against `libtam` 0.20.7 floor | Done |
+| **1.0.5** | Parse numbers via `tam_parse` (libtam P04) | Done |
+| **1.0.6** | Rename command and repository from `tam-data` to `tam-grid` | Done (2026-11-30) |
+| **1.1.0** | Streaming JSONL, single-pass `describe`, CSV pre-sizing with `madvise` | Done (2026-11-30) |
+| **1.2.0** | String sort key caching, compact `td_val_t`, further JSONL/describe tuning, cold-start | Planned |
 
 ## How a milestone is done
 

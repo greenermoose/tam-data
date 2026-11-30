@@ -1233,19 +1233,6 @@ static void td_desc_meta_free(void *ptr)
     free(m);
 }
 
-static size_t td_count_col_errors(const td_sheet_t *s, size_t col)
-{
-    size_t errs = 0;
-
-    for (size_t vr = 0; vr < s->nrows; vr++) {
-        size_t phys = s->row_order ? s->row_order[vr] : vr;
-
-        if (td_sheet_eval_cell(s, phys, col).type == TD_TYPE_ERR)
-            errs++;
-    }
-    return errs;
-}
-
 static td_val_t td_as_float_cell(td_val_t v)
 {
     td_val_t out;
@@ -1265,6 +1252,148 @@ static td_val_t td_as_float_cell(td_val_t v)
         return out;
     }
     return TD_VAL_NULL;
+}
+
+typedef struct {
+    int64_t non_null;
+    int64_t nulls;
+    int64_t errors;
+    bool have_minmax;
+    td_val_t vmin;
+    td_val_t vmax;
+    td_group_table_t distinct;
+    double *nums;
+    size_t num_n;
+    size_t num_cap;
+    double mean;
+    double m2;
+    long double sum_ld;
+    int64_t sum_i;
+    bool int_exact;
+    bool oom;
+} td_desc_acc_t;
+
+static void td_desc_acc_init(td_desc_acc_t *a)
+{
+    memset(a, 0, sizeof(*a));
+    a->vmin = TD_VAL_NULL;
+    a->vmax = TD_VAL_NULL;
+    a->int_exact = true;
+    td_group_table_init(&a->distinct, 1, false);
+}
+
+static void td_desc_acc_free(td_desc_acc_t *a)
+{
+    if (!a)
+        return;
+    td_group_table_free(&a->distinct);
+    free(a->nums);
+    a->nums = NULL;
+}
+
+static bool td_desc_acc_push_num(td_desc_acc_t *a, double dv)
+{
+    if (a->num_n == a->num_cap) {
+        size_t ncap = a->num_cap ? a->num_cap * 2 : 32;
+        double *tmp = realloc(a->nums, ncap * sizeof(*tmp));
+
+        if (!tmp) {
+            a->oom = true;
+            return false;
+        }
+        a->nums = tmp;
+        a->num_cap = ncap;
+    }
+    a->nums[a->num_n++] = dv;
+    return true;
+}
+
+/* Single-pass describe stats for one column. Mirrors td_agg_compute_rows
+ * results for COUNT/NULLS/DISTINCT/MIN/MAX/SUM/MEAN/MEDIAN/STDEV plus errors. */
+static bool td_desc_acc_compute(const td_sheet_t *s, size_t col,
+                                td_desc_acc_t *a)
+{
+    td_type_t col_type;
+    size_t n;
+    size_t num_n = 0;
+    double mean = 0.0;
+    double m2 = 0.0;
+    bool collect_nums;
+
+    td_desc_acc_init(a);
+    if (!s || col >= s->ncols)
+        return true;
+    col_type = s->cols[col].type;
+    n = s->nrows;
+    /* STR never yields numeric describe stats; ANY/INT/FLOAT/DATE/CURRENCY may. */
+    collect_nums = col_type != TD_TYPE_STR;
+    if (collect_nums && n > 0) {
+        a->nums = malloc(n * sizeof(*a->nums));
+        if (!a->nums) {
+            a->oom = true;
+            return false;
+        }
+        a->num_cap = n;
+    }
+
+    for (size_t i = 0; i < n; i++) {
+        size_t phys = s->row_order ? s->row_order[i] : i;
+        td_val_t v;
+        double dv = 0.0;
+
+        if (phys >= s->phys_nrows)
+            continue;
+        v = td_sheet_eval_cell(s, phys, col);
+        if (v.type == TD_TYPE_NULL) {
+            a->nulls++;
+            continue;
+        }
+        if (v.type == TD_TYPE_ERR) {
+            a->errors++;
+            continue;
+        }
+        a->non_null++;
+        if (!td_group_table_add(&a->distinct, &v, 0, NULL)) {
+            a->oom = true;
+            return false;
+        }
+        if (!a->have_minmax) {
+            a->vmin = v;
+            a->vmax = v;
+            a->have_minmax = true;
+        } else {
+            if (td_val_cmp(v, a->vmin) < 0)
+                a->vmin = v;
+            if (td_val_cmp(v, a->vmax) > 0)
+                a->vmax = v;
+        }
+        if (!collect_nums || !td_val_to_double(v, &dv))
+            continue;
+        a->sum_ld += (long double)dv;
+        if (col_type == TD_TYPE_INT && v.type == TD_TYPE_INT && a->int_exact) {
+            if ((v.as.i > 0 && a->sum_i > INT64_MAX - v.as.i) ||
+                (v.as.i < 0 && a->sum_i < INT64_MIN - v.as.i))
+                a->int_exact = false;
+            else
+                a->sum_i += v.as.i;
+        } else {
+            a->int_exact = false;
+        }
+        num_n++;
+        {
+            double delta = dv - mean;
+
+            mean += delta / (double)num_n;
+            m2 += delta * (dv - mean);
+        }
+        if (!td_desc_acc_push_num(a, dv))
+            return false;
+    }
+
+    a->mean = mean;
+    a->m2 = m2;
+    a->num_n = num_n;
+    return !a->oom;
 }
 
 td_sheet_t *td_agg_describe_sheet(const td_sheet_t *s, char *err,
@@ -1335,7 +1464,15 @@ td_sheet_t *td_agg_describe_sheet(const td_sheet_t *s, char *err,
         size_t sc = meta->src_cols[i];
         td_type_t st = s->cols[sc].type;
         size_t r = td_sheet_add_row(desc);
+        td_desc_acc_t acc;
+        td_val_t v_count;
+        td_val_t v_nulls;
         td_val_t v_err;
+        td_val_t v_distinct;
+        td_val_t v_sum;
+        td_val_t v_mean;
+        td_val_t v_median;
+        td_val_t v_stdev;
 
         if (r == SIZE_MAX)
             goto oom;
@@ -1343,32 +1480,69 @@ td_sheet_t *td_agg_describe_sheet(const td_sheet_t *s, char *err,
             !td_set_str_cell(desc, r, 1, td_type_name(st)))
             goto oom;
 
-        if (!td_sheet_set_cell(desc, r, 2,
-                td_agg_compute_rows(s, sc, NULL, 0, TD_AGG_COUNT)) ||
-            !td_sheet_set_cell(desc, r, 3,
-                td_agg_compute_rows(s, sc, NULL, 0, TD_AGG_NULLS)))
+        if (!td_desc_acc_compute(s, sc, &acc)) {
+            td_desc_acc_free(&acc);
             goto oom;
+        }
 
+        v_count.type = TD_TYPE_INT;
+        v_count.as.i = acc.non_null;
+        v_nulls.type = TD_TYPE_INT;
+        v_nulls.as.i = acc.nulls;
         v_err.type = TD_TYPE_INT;
-        v_err.as.i = (int64_t)td_count_col_errors(s, sc);
-        if (!td_sheet_set_cell(desc, r, 4, v_err) ||
-            !td_sheet_set_cell(desc, r, 5,
-                td_agg_compute_rows(s, sc, NULL, 0, TD_AGG_DISTINCT)))
-            goto oom;
+        v_err.as.i = acc.errors;
+        v_distinct.type = TD_TYPE_INT;
+        v_distinct.as.i = (int64_t)acc.distinct.ngroups;
 
-        if (!td_set_formatted_str_cell(desc, r, 6,
-                td_agg_compute_rows(s, sc, NULL, 0, TD_AGG_MIN), st) ||
+        if (acc.non_null == 0 || !td_type_is_numeric(st) ||
+            st == TD_TYPE_DATE)
+            v_sum = TD_VAL_NULL;
+        else
+            v_sum = td_make_numeric_result(TD_AGG_SUM, st, (double)acc.sum_ld,
+                                           acc.sum_i, acc.int_exact);
+        v_mean = (acc.num_n > 0)
+                     ? td_make_numeric_result(TD_AGG_MEAN, st, acc.mean, 0,
+                                              false)
+                     : TD_VAL_NULL;
+        if (acc.num_n > 0) {
+            double pos;
+            size_t lo, hi;
+            double frac;
+            double val;
+
+            qsort(acc.nums, acc.num_n, sizeof(*acc.nums), td_cmp_doubles);
+            pos = 0.5 * (double)(acc.num_n - 1);
+            lo = (size_t)pos;
+            hi = lo + 1 < acc.num_n ? lo + 1 : lo;
+            frac = pos - (double)lo;
+            val = acc.nums[lo] + frac * (acc.nums[hi] - acc.nums[lo]);
+            v_median = td_make_numeric_result(TD_AGG_MEDIAN, st, val, 0, false);
+        } else {
+            v_median = TD_VAL_NULL;
+        }
+        if (acc.num_n >= 2) {
+            v_stdev.type = TD_TYPE_FLOAT;
+            v_stdev.as.f = sqrt(acc.m2 / (double)(acc.num_n - 1));
+        } else {
+            v_stdev = TD_VAL_NULL;
+        }
+
+        if (!td_sheet_set_cell(desc, r, 2, v_count) ||
+            !td_sheet_set_cell(desc, r, 3, v_nulls) ||
+            !td_sheet_set_cell(desc, r, 4, v_err) ||
+            !td_sheet_set_cell(desc, r, 5, v_distinct) ||
+            !td_set_formatted_str_cell(desc, r, 6,
+                acc.have_minmax ? acc.vmin : TD_VAL_NULL, st) ||
             !td_set_formatted_str_cell(desc, r, 7,
-                td_agg_compute_rows(s, sc, NULL, 0, TD_AGG_MAX), st) ||
-            !td_sheet_set_cell(desc, r, 8, td_as_float_cell(
-                td_agg_compute_rows(s, sc, NULL, 0, TD_AGG_SUM))) ||
-            !td_sheet_set_cell(desc, r, 9, td_as_float_cell(
-                td_agg_compute_rows(s, sc, NULL, 0, TD_AGG_MEAN))) ||
-            !td_set_formatted_str_cell(desc, r, 10,
-                td_agg_compute_rows(s, sc, NULL, 0, TD_AGG_MEDIAN), st) ||
-            !td_sheet_set_cell(desc, r, 11, td_as_float_cell(
-                td_agg_compute_rows(s, sc, NULL, 0, TD_AGG_STDEV))))
+                acc.have_minmax ? acc.vmax : TD_VAL_NULL, st) ||
+            !td_sheet_set_cell(desc, r, 8, td_as_float_cell(v_sum)) ||
+            !td_sheet_set_cell(desc, r, 9, td_as_float_cell(v_mean)) ||
+            !td_set_formatted_str_cell(desc, r, 10, v_median, st) ||
+            !td_sheet_set_cell(desc, r, 11, td_as_float_cell(v_stdev))) {
+            td_desc_acc_free(&acc);
             goto oom;
+        }
+        td_desc_acc_free(&acc);
     }
     return desc;
 

@@ -307,6 +307,24 @@ static bool td_csv_commit_field(td_sheet_t *s, size_t record_idx,
     return true;
 }
 
+static size_t td_csv_estimate_rows(const char *buf, size_t len,
+                                   bool has_header)
+{
+    size_t newlines = 0;
+    size_t records;
+
+    for (size_t i = 0; i < len; i++) {
+        if (buf[i] == '\n')
+            newlines++;
+    }
+    records = newlines;
+    if (len > 0 && buf[len - 1] != '\n')
+        records++;
+    if (has_header && records > 0)
+        records--;
+    return records;
+}
+
 td_sheet_t *td_csv_load_mem(const char *name, const char *source_path,
                             const char *buf, size_t len,
                             const td_csv_opts_t *opts,
@@ -319,6 +337,7 @@ td_sheet_t *td_csv_load_mem(const char *name, const char *source_path,
     size_t pos = 0;
     size_t line = 1;
     size_t record_idx = 0;
+    size_t est_rows;
 
     if (err && err_cap > 0)
         err[0] = '\0';
@@ -349,6 +368,13 @@ td_sheet_t *td_csv_load_mem(const char *name, const char *source_path,
     s = td_sheet_new(name ? name : "data", source_path ? source_path : "");
     if (!s) {
         td_csv_set_err(err, err_cap, "out of memory creating sheet");
+        return NULL;
+    }
+
+    est_rows = td_csv_estimate_rows(buf, len, cfg.has_header);
+    if (est_rows > 0 && !td_sheet_reserve_rows(s, est_rows)) {
+        td_csv_set_err(err, err_cap, "out of memory reserving rows");
+        td_sheet_free(s);
         return NULL;
     }
 
@@ -566,6 +592,7 @@ td_sheet_t *td_csv_load_file(const char *path, const td_csv_opts_t *opts,
                        strerror(errno));
         return NULL;
     }
+    (void)madvise(base, map_len, MADV_SEQUENTIAL);
 
     s = td_csv_load_mem(name, path, (const char *)base, map_len, opts,
                         err, err_cap);

@@ -58,6 +58,7 @@ session by assuming it matches a different session.
 | Rename to tam-data and document version milestones | `fcd4846`, `79d1d76`; [naming and roadmap record](work/history/2026-11-12-naming-and-roadmap.md) | Antigravity-assisted changes; retained prompts and model selections verified, CLI versions unverified |
 | GPL licensing, publication preparation, and initial GitHub publication | [preparation record](work/history/2026-11-12-publication-preparation.md) | Codex-assisted documentation, verification, and repository publication on Fred's explicit request; existing application source unchanged |
 | Rename to tam-grid | [rename record](work/W6-tam-grid) | Codex-assisted implementation and verification under Fred's direction |
+| 1.1.0 performance (streaming JSONL, single-pass describe, CSV reserve) | [performance record](work/W7-performance-1.1.0) | Cursor-assisted implementation and verification under Fred's direction |
 
 ### Publication preparation, 2026-11-15
 

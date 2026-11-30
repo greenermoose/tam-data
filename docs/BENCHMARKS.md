@@ -1,6 +1,6 @@
 # `tam-grid` Benchmarks & Performance Baselines
 
-This document records reproducible performance baselines for `tam-grid` using the C17 benchmark harness in [`bench/bench_tam_grid.c`](../bench/bench_tam_grid.c) and tracks optimization targets for `v1.0.1` and `v1.1.0`.
+This document records reproducible performance baselines for `tam-grid` using the C17 benchmark harness in [`bench/bench_tam_grid.c`](../bench/bench_tam_grid.c) and tracks optimization targets.
 
 ## Running the Harness
 
@@ -74,19 +74,41 @@ make bench
 
 ---
 
+## `v1.1.0` Results (after streaming JSONL, single-pass describe, CSV reserve)
+
+**Environment:** `Linux 7.3.5-arch1-1.1 x86_64`, `tam-grid 1.1.0`.
+
+### Suite 2: Large-File Load & Peak RSS
+
+| Dataset | Scale | File (MiB) | Load (ms) | Peak RSS (MiB) | Notes |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| `1M.csv` (`mmap`) | 1M | 48.5 | **115.09** | **194.9** | was 141.85 ms / 202.1 MiB |
+| `1M.jsonl` (`mmap+stream`) | 1M | 98.1 | **1478.53** | **290.7** | was 2071.67 ms / 1037.6 MiB |
+
+### Suite 3: Core Analytical Hotspots
+
+| Operation | 1M before (ms) | 1M after (ms) |
+| :--- | ---: | ---: |
+| `describe_sheet` | **4464.16** | **2206.74** |
+
+### Target status
+
+| Item | Target | Result |
+| :--- | :--- | :--- |
+| `1M.jsonl` peak RSS | ≤300 MiB | **290.7 MiB** (met) |
+| `1M.jsonl` load time | ≤500 ms | **1478 ms** (improved; still above target) |
+| `describe_sheet` 1M×6 | &lt;1 s | **2207 ms** (improved ~2×; still above target) |
+| CSV pre-sizing / `madvise` | fewer reallocs | **115 ms** / **194.9 MiB** (improved) |
+
+Remaining load-time and describe headroom stay on the roadmap for **1.2.0** together with string sort key caching and a compact `td_val_t`.
+
+---
+
 ## Identified Hotspots & Optimization Roadmap
 
-1. **JSONL Streaming Loader (`v1.0.1` — High Impact):**
-   - *Observed:* `1M.jsonl` takes `2.07 s` and **`1037.6 MiB` peak RSS** (5.1× CSV RSS, 14.6× CSV load time).
-   - *Cause:* `td_json_load_file()` reads the whole file into a heap buffer, `td_json_load_mem()` materializes a `jval_t` AST array for all 1M lines simultaneously, and `jrows_to_sheet()` linearly scans `s->cols` per key per row.
-   - *Target:* Stream JSONL line-by-line (reusing a scratch arena per line and indexing column names) to bring `1M.jsonl` peak RSS down toward `~250–300 MiB` and load time under `500 ms`.
-2. **`describe_sheet` Single-Pass Optimization (`v1.0.1` — High Impact):**
-   - *Observed:* `describe_sheet` takes `4.46 s` on 1M × 6 columns (`~740 ms` per column).
-   - *Cause:* Re-scans and re-sorts/parses values repeatedly across multiple per-column aggregators instead of computing summary stats in a single pass.
-   - *Target:* Reduce `1M` `describe_sheet` under `1.0 s`.
-3. **CSV Row Pre-Sizing & `madvise` (`v1.0.1` — Medium Impact):**
-   - *Observed:* `1M.csv` loads in `141.85 ms` (`202.1 MiB` RSS) with `144 MiB` in `td_val_t` arrays (`row_cap = 1,048,576`, `~4.6%` slack after doubling from `TD_SHEET_ROW_CHUNK`).
-   - *Target:* `madvise(MADV_SEQUENTIAL)` on `mmap` + estimated initial `row_cap` to eliminate ~15 `realloc()` passes per column.
-4. **String Sort & Compact Cell Representation (`v1.1.0`):**
-   - *Observed:* `sort_col(str)` takes `3.01 s` on 1M rows (4.1× slower than float sort), and `td_val_t` is 24 bytes/cell (`144 MiB` for 6M cells).
-   - *Target:* Pre-normalize/cache sort keys during `td_sheet_sort_col()` and evaluate a compact 16-byte `td_val_t` layout for `v1.1.0`.
+1. **JSONL Streaming Loader (`v1.1.0` — landed):** mmap + per-line scratch arena + column-name index. Peak RSS met; further load-time work remains.
+2. **`describe_sheet` Single-Pass (`v1.1.0` — landed):** one pass per column for count/nulls/errors/distinct/min/max/sum/mean/median/stdev. Faster than ten passes; distinct+median on wide string columns still dominate.
+3. **CSV Row Pre-Sizing & `madvise` (`v1.1.0` — landed):** `madvise(MADV_SEQUENTIAL)` on mmap and `td_sheet_reserve_rows` from a newline estimate.
+4. **String Sort & Compact Cell Representation (`v1.2.0`):**
+   - *Observed:* `sort_col(str)` takes `~3.07 s` on 1M rows, and `td_val_t` is 24 bytes/cell.
+   - *Target:* Pre-normalize/cache sort keys during `td_sheet_sort_col()` and evaluate a compact 16-byte `td_val_t` layout; continue JSONL load-time and describe tuning.

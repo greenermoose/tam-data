@@ -99,6 +99,7 @@ void td_sheet_free(td_sheet_t *s);
 
 size_t td_sheet_add_col(td_sheet_t *s, const char *name, td_type_t type,
                         int width);
+bool td_sheet_reserve_rows(td_sheet_t *s, size_t n);
 size_t td_sheet_add_row(td_sheet_t *s);
 td_val_t td_sheet_get_cell(const td_sheet_t *s, size_t row, size_t col);
 td_val_t td_sheet_eval_cell(const td_sheet_t *s, size_t phys_row, size_t col);

@@ -309,6 +309,46 @@ size_t td_sheet_add_col(td_sheet_t *s, const char *name, td_type_t type,
     return s->ncols - 1;
 }
 
+bool td_sheet_reserve_rows(td_sheet_t *s, size_t n)
+{
+    size_t new_cap;
+    size_t *order;
+    uint64_t *bits;
+    size_t words;
+
+    if (!s)
+        return false;
+    if (n <= s->row_cap)
+        return true;
+
+    new_cap = n;
+    for (size_t c = 0; c < s->ncols; c++) {
+        td_val_t *cells = realloc(s->cols[c].cells,
+                                  new_cap * sizeof(td_val_t));
+        if (!cells)
+            return false;
+        for (size_t r = s->row_cap; r < new_cap; r++)
+            cells[r] = TD_VAL_NULL;
+        s->cols[c].cells = cells;
+    }
+
+    order = realloc(s->row_order, new_cap * sizeof(size_t));
+    if (!order)
+        return false;
+    s->row_order = order;
+
+    words = (new_cap + 63) / 64;
+    bits = realloc(s->sel_bits, words * sizeof(uint64_t));
+    if (!bits)
+        return false;
+    for (size_t w = s->sel_words; w < words; w++)
+        bits[w] = 0;
+    s->sel_bits = bits;
+    s->sel_words = words;
+    s->row_cap = new_cap;
+    return true;
+}
+
 size_t td_sheet_add_row(td_sheet_t *s)
 {
     size_t phys;

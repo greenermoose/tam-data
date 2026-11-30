@@ -3,6 +3,16 @@
 All notable changes to `tam-grid` are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-30
+
+### Changed
+- Stream JSONL loads through `mmap` and a per-line scratch arena with a
+  column-name index (`1M.jsonl` peak RSS 1037.6 → 290.7 MiB).
+- Compute Describe (`I`) stats in one pass per column instead of ten
+  aggregator rescans (`1M` describe 4464 → 2207 ms).
+- Pre-size CSV row capacity from a newline estimate and advise
+  `MADV_SEQUENTIAL` on mapped CSV files.
+
 ## [1.0.6] - 2026-11-30
 
 ### Changed
