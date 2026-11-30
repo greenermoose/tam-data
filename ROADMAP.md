@@ -3,7 +3,7 @@
 `tam-data` is Tamlinux's pure-C17, zero-Python tabular data explorer and
 editor inspired by VisiData, built on `libtam`.
 
-- **Current version:** `1.0.3` (branch `dev`)
+- **Current version:** `1.0.4` (branch `dev`)
 - **Progress:** 7 of 8 phases done (P0–P6 done; P7 in progress)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions marked
   phases through `1.0.0`, post-1.0 patches fix defects/hotspots and minor

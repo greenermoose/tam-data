@@ -108,7 +108,7 @@ If libtam is already installed where pkg-config can find it, plain make and
 make test work. To expose a custom prefix to pkg-config:
 
   export PKG_CONFIG_PATH="$HOME/.local/dev/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-  pkg-config --atleast-version=0.4.0 libtam
+  pkg-config --atleast-version=0.20.7 libtam
   make
 
 Running from the build directory is sufficient. An optional development

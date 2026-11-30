@@ -11,6 +11,11 @@
 #include "json.h"
 #include "metasheets.h"
 #include "tam.h"
+/* Built and tested against libtam 0.20.7 (libtam work/W36). */
+#if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 20 || \
+    (TAM_VERSION_MINOR == 20 && TAM_VERSION_PATCH < 7))
+#error "tam-data needs libtam 0.20.7 or later"
+#endif
 
 static void td_fmt_err(char *err, size_t cap, const char *msg)
 {
