@@ -179,6 +179,7 @@ WHERE THINGS ARE
 
   src/, include/   the terminal spreadsheet (one module per file)
   tests/           unit tests, sanitizer checks and the smoke test
+  playpen/         interactive demos and sample sheets for playing with tam-grid
   bench/           the performance benchmark harness (make bench)
   docs/            benchmark results and the captured demo image
   ideas/           ideas from other data tools (one file per project)
