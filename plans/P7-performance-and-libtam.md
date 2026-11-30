@@ -1,6 +1,6 @@
 # P7: Performance optimization and libtam hardening
 
-- **Status:** in progress (current version 1.1.0)
+- **Status:** done (2026-11-30; landed through 1.2.0)
 - **Versions:** 1.0.1 to 1.2.0
 
 ## Goal
@@ -25,9 +25,12 @@ benchmarks while keeping `tam-grid` aligned with `libtam` safety fixes.
   `madvise(MADV_SEQUENTIAL)`. Peak RSS for `1M.jsonl` met (≤300 MiB);
   load-time and describe-time targets still open (see
   `docs/BENCHMARKS.md`).
-- **1.2.0 (planned):** String sort key caching, compact 16-byte
-  `td_val_t` cell layout, cold-start render tuning, and further JSONL /
-  describe timing work.
+- **1.2.0 (done 2026-11-30):** Default install prefix `~/.local`; string
+  sort key caching; compact 16-byte `td_val_t`; JSONL object-line fast
+  path with zero-copy strings; count-only describe distinct; single
+  TTY-sized frame-buffer alloc. Measured in `docs/BENCHMARKS.md`.
+  Absolute load (≤500 ms) and describe (<1 s) targets remain open as
+  residual headroom beyond P7.
 
 ## Acceptance
 
@@ -45,6 +48,5 @@ benchmarks while keeping `tam-grid` aligned with `libtam` safety fixes.
 
 ## Open points
 
-- None. Remaining load/agg performance work from the old 1.0.1 list
-  landed as **1.1.0** (Fred, 2026-11-30). Further timing headroom moves
-  to **1.2.0**.
+- None. Residual timing headroom past the ≤500 ms / <1 s goals is
+  recorded in `work/WHATNOW` for a later phase if Fred wants it.

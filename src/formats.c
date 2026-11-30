@@ -68,8 +68,8 @@ static td_val_t td_fmt_str_val(td_sheet_t *s, const char *text)
     if (!copy)
         return TD_VAL_NULL;
     v.type = TD_TYPE_STR;
-    v.as.s.data = copy;
-    v.as.s.len = (uint32_t)strlen(copy);
+    v.as.data = copy;
+    v.len = (uint32_t)strlen(copy);
     return v;
 }
 
@@ -177,8 +177,8 @@ static td_val_t td_parse_fwf_cell(td_sheet_t *s, const char *text, size_t len)
     if (!copy)
         return TD_VAL_NULL;
     v.type = TD_TYPE_ANY;
-    v.as.s.data = copy;
-    v.as.s.len = (uint32_t)len;
+    v.as.data = copy;
+    v.len = (uint32_t)len;
     return v;
 }
 

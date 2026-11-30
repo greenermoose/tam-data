@@ -113,13 +113,12 @@ make test work. To expose a custom prefix to pkg-config:
   make
 
 Running from the build directory is sufficient. An optional development
-installation uses an explicit prefix:
+installation defaults to ~/.local:
 
-  make install PREFIX="$HOME/.local"
+  make install
 
-The installed executable is ~/.local/bin/tam-grid. make uninstall with
-the same PREFIX removes it. The Makefile's implicit prefix depends on
-whether Nix is detected, so specify it when installing.
+The installed executable is ~/.local/bin/tam-grid. Override with
+PREFIX=... if needed; make uninstall with the same PREFIX removes it.
 
 
 CONFIGURATION
@@ -170,10 +169,9 @@ current sheet atomically to a .csv or .tsv file.
 
 PERFORMANCE GOALS
 
-Fast startup and low memory use are goals, not benchmark results. Startup
-latency, peak resident memory, and large-file performance have not been
-measured for this project. Although the arena and mmap-backed CSV/TSV loader
-are implemented, passing unit tests do not establish large-file performance.
+Measured baselines live in docs/BENCHMARKS.md (`make bench`). Warm PTY
+first-frame startup meets the 0–2 ms target; large-file load, describe,
+and sort timings are tracked there after each performance milestone.
 
 
 WHERE THINGS ARE

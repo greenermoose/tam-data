@@ -158,14 +158,14 @@ static td_val_t td_clone_val(td_arena_t *arena, td_val_t v, bool *ok)
 {
     *ok = true;
     if ((v.type == TD_TYPE_ANY || v.type == TD_TYPE_STR ||
-         v.type == TD_TYPE_ERR) && v.as.s.data) {
-        char *copy = td_arena_strndup(arena, v.as.s.data, v.as.s.len);
+         v.type == TD_TYPE_ERR) && v.as.data) {
+        char *copy = td_arena_strndup(arena, v.as.data, v.len);
 
         if (!copy) {
             *ok = false;
             return TD_VAL_ERR;
         }
-        v.as.s.data = copy;
+        v.as.data = copy;
     }
     return v;
 }
@@ -193,7 +193,7 @@ static bool td_set_str_cell(td_sheet_t *dst, size_t row, size_t col,
     if (!copy)
         return false;
     v.type = TD_TYPE_STR;
-    v.as.s = td_slice_from_cstr(copy);
+    td_val_set_slice(&(v), (td_type_t)(v).type, td_slice_from_cstr(copy));
     return td_sheet_set_cell(dst, row, col, v);
 }
 
@@ -366,16 +366,16 @@ static uint64_t td_val_hash(td_val_t v)
         uint8_t tag = 2;
 
         h = td_fnv1a_step(h, &tag, 1);
-        if (v.as.s.data && v.as.s.len > 0)
-            h = td_fnv1a_step(h, v.as.s.data, v.as.s.len);
+        if (v.as.data && v.len > 0)
+            h = td_fnv1a_step(h, v.as.data, v.len);
         return h;
     }
     case TD_TYPE_ERR: {
         uint8_t tag = 3;
 
         h = td_fnv1a_step(h, &tag, 1);
-        if (v.as.s.data && v.as.s.len > 0)
-            h = td_fnv1a_step(h, v.as.s.data, v.as.s.len);
+        if (v.as.data && v.len > 0)
+            h = td_fnv1a_step(h, v.as.data, v.len);
         return h;
     }
     }
@@ -1254,6 +1254,96 @@ static td_val_t td_as_float_cell(td_val_t v)
     return TD_VAL_NULL;
 }
 
+/* Count-only distinct set: stores td_val_t by value (slice pointers into the
+ * sheet) without a per-key malloc, for describe's distinct column. */
+typedef struct {
+    td_val_t key;
+    uint64_t hash;
+} td_dist_ent_t;
+
+typedef struct {
+    td_dist_ent_t *ents;
+    size_t nents;
+    size_t ent_cap;
+    size_t *buckets; /* 0 = empty, else ent_idx + 1 */
+    size_t nbuckets;
+} td_dist_set_t;
+
+static void td_dist_set_init(td_dist_set_t *t)
+{
+    memset(t, 0, sizeof(*t));
+}
+
+static void td_dist_set_free(td_dist_set_t *t)
+{
+    if (!t)
+        return;
+    free(t->ents);
+    free(t->buckets);
+    memset(t, 0, sizeof(*t));
+}
+
+static bool td_dist_set_rehash(td_dist_set_t *t, size_t new_cap)
+{
+    size_t *buckets = calloc(new_cap, sizeof(*buckets));
+
+    if (!buckets)
+        return false;
+    for (size_t i = 0; i < t->nents; i++) {
+        size_t mask = new_cap - 1;
+        size_t slot = (size_t)t->ents[i].hash & mask;
+
+        while (buckets[slot] != 0)
+            slot = (slot + 1) & mask;
+        buckets[slot] = i + 1;
+    }
+    free(t->buckets);
+    t->buckets = buckets;
+    t->nbuckets = new_cap;
+    return true;
+}
+
+static bool td_dist_set_add(td_dist_set_t *t, td_val_t v)
+{
+    uint64_t h = td_val_hash(v);
+    size_t mask;
+    size_t slot;
+
+    if (t->nbuckets == 0) {
+        if (!td_dist_set_rehash(t, 64))
+            return false;
+    } else if ((t->nents + 1) * 10 >= t->nbuckets * 7) {
+        if (t->nbuckets > SIZE_MAX / 2 ||
+            !td_dist_set_rehash(t, t->nbuckets * 2))
+            return false;
+    }
+
+    mask = t->nbuckets - 1;
+    slot = (size_t)h & mask;
+    while (t->buckets[slot] != 0) {
+        size_t idx = t->buckets[slot] - 1;
+
+        if (t->ents[idx].hash == h && td_val_cmp(t->ents[idx].key, v) == 0)
+            return true;
+        slot = (slot + 1) & mask;
+    }
+
+    if (t->nents == t->ent_cap) {
+        size_t ncap = t->ent_cap ? t->ent_cap * 2 : 32;
+        td_dist_ent_t *arr = realloc(t->ents, ncap * sizeof(*arr));
+
+        if (!arr)
+            return false;
+        t->ents = arr;
+        t->ent_cap = ncap;
+    }
+    t->ents[t->nents].key = v;
+    t->ents[t->nents].hash = h;
+    t->buckets[slot] = t->nents + 1;
+    t->nents++;
+    return true;
+}
+
 typedef struct {
     int64_t non_null;
     int64_t nulls;
@@ -1261,7 +1351,7 @@ typedef struct {
     bool have_minmax;
     td_val_t vmin;
     td_val_t vmax;
-    td_group_table_t distinct;
+    td_dist_set_t distinct;
     double *nums;
     size_t num_n;
     size_t num_cap;
@@ -1279,14 +1369,14 @@ static void td_desc_acc_init(td_desc_acc_t *a)
     a->vmin = TD_VAL_NULL;
     a->vmax = TD_VAL_NULL;
     a->int_exact = true;
-    td_group_table_init(&a->distinct, 1, false);
+    td_dist_set_init(&a->distinct);
 }
 
 static void td_desc_acc_free(td_desc_acc_t *a)
 {
     if (!a)
         return;
-    td_group_table_free(&a->distinct);
+    td_dist_set_free(&a->distinct);
     free(a->nums);
     a->nums = NULL;
 }
@@ -1353,7 +1443,7 @@ static bool td_desc_acc_compute(const td_sheet_t *s, size_t col,
             continue;
         }
         a->non_null++;
-        if (!td_group_table_add(&a->distinct, &v, 0, NULL)) {
+        if (!td_dist_set_add(&a->distinct, v)) {
             a->oom = true;
             return false;
         }
@@ -1492,7 +1582,7 @@ td_sheet_t *td_agg_describe_sheet(const td_sheet_t *s, char *err,
         v_err.type = TD_TYPE_INT;
         v_err.as.i = acc.errors;
         v_distinct.type = TD_TYPE_INT;
-        v_distinct.as.i = (int64_t)acc.distinct.ngroups;
+        v_distinct.as.i = (int64_t)acc.distinct.nents;
 
         if (acc.non_null == 0 || !td_type_is_numeric(st) ||
             st == TD_TYPE_DATE)

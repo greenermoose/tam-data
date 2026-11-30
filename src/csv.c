@@ -299,7 +299,7 @@ static bool td_csv_commit_field(td_sheet_t *s, size_t record_idx,
         return true;
 
     v.type = TD_TYPE_ANY;
-    v.as.s = field;
+    td_val_set_slice(&(v), (td_type_t)(v).type, field);
     if (!td_sheet_set_cell(s, row_idx, col_idx, v)) {
         td_csv_set_err(err, err_cap, "failed to store cell");
         return false;

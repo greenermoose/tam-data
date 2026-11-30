@@ -44,7 +44,7 @@ static bool td_val_as_double(const td_sheet_t *s, size_t phys, size_t col,
         return true;
     }
     if ((v.type == TD_TYPE_ANY || v.type == TD_TYPE_STR) &&
-        v.as.s.data && v.as.s.len > 0) {
+        v.as.data && v.len > 0) {
         td_type_t hint = s->cols[col].type;
 
         if (hint == TD_TYPE_STR || hint == TD_TYPE_DATE)

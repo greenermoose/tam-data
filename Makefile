@@ -9,15 +9,9 @@ CC       ?= cc
 CFLAGS   ?= -O2 -Wall -Wextra -Wpedantic -Werror -std=c17
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -Isrc
 
-# When Nix is detected (e.g. Tamlinux with Home Manager, where ~/.local/bin is
-# store-linked and /usr/local is retired), default user installs go to
-# $(HOME)/.local rather than root-owned /usr/local.
+# Development installs go to ~/.local (bin/tam-grid); override with PREFIX=...
 ifndef PREFIX
-  ifneq ($(or $(NIX_PROFILES),$(wildcard $(HOME)/.nix-profile)),)
-    PREFIX := $(HOME)/.local
-  else
-    PREFIX := /usr/local
-  endif
+  PREFIX := $(HOME)/.local
 endif
 BINDIR   ?= $(PREFIX)/bin
 

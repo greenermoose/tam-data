@@ -23,17 +23,42 @@ typedef enum {
     TD_TYPE_ERR        /* failed conversion, sigil '!' */
 } td_type_t;
 
+/* Compact 16-byte tagged value (LP64): type + slice len + 8-byte payload. */
 typedef struct {
-    td_type_t type;
+    uint8_t type; /* td_type_t */
+    uint8_t _pad[3];
+    uint32_t len; /* slice length; 0 for non-slice types */
     union {
-        td_slice_t s;
+        const char *data;
         int64_t i;
         double f;
     } as;
 } td_val_t;
 
-#define TD_VAL_NULL ((td_val_t){ .type = TD_TYPE_NULL, .as = { .i = 0 } })
-#define TD_VAL_ERR  ((td_val_t){ .type = TD_TYPE_ERR, .as = { .s = { NULL, 0 } } })
+#define TD_VAL_NULL ((td_val_t){ .type = TD_TYPE_NULL, .len = 0, .as = { .i = 0 } })
+#define TD_VAL_ERR                                                         \
+    ((td_val_t){ .type = TD_TYPE_ERR, .len = 0, .as = { .data = NULL } })
+
+static inline td_slice_t td_val_as_slice(td_val_t v)
+{
+    return (td_slice_t){ .data = v.as.data, .len = v.len };
+}
+
+static inline void td_val_set_slice(td_val_t *v, td_type_t type, td_slice_t s)
+{
+    v->type = (uint8_t)type;
+    v->_pad[0] = v->_pad[1] = v->_pad[2] = 0;
+    v->len = s.len;
+    v->as.data = s.data;
+}
+
+static inline td_val_t td_val_make_slice(td_type_t type, td_slice_t s)
+{
+    td_val_t v;
+
+    td_val_set_slice(&v, type, s);
+    return v;
+}
 
 td_slice_t td_slice_from_cstr(const char *s);
 td_slice_t td_slice_trim(td_slice_t s);

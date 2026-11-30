@@ -17,14 +17,14 @@ static td_val_t td_clip_clone_val(td_arena_t *arena, td_val_t v, bool *ok)
 {
     *ok = true;
     if ((v.type == TD_TYPE_ANY || v.type == TD_TYPE_STR ||
-         v.type == TD_TYPE_ERR) && v.as.s.data) {
-        char *copy = td_arena_strndup(arena, v.as.s.data, v.as.s.len);
+         v.type == TD_TYPE_ERR) && v.as.data) {
+        char *copy = td_arena_strndup(arena, v.as.data, v.len);
 
         if (!copy) {
             *ok = false;
             return TD_VAL_ERR;
         }
-        v.as.s.data = copy;
+        v.as.data = copy;
     }
     return v;
 }

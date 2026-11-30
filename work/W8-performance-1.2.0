@@ -1,0 +1,44 @@
+W8 PERFORMANCE 1.2.0
+
+Date: 2026-11-30
+AI harness: Cursor
+AI model: composer
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-grid"
+  Fred: "Change the target for tam-grid's make install to be ~/.local/bin/
+  not /usr/local/bin/."
+  Fred: "Implement the plan as specified"
+
+
+DONE
+
+  - Makefile: default PREFIX=$(HOME)/.local (drop Nix/usr/local gate);
+    README install section updated.
+  - Sort: evaluate keys once into a phys×ncols cache before merge-sort
+    (sort_col(str) 1M 3015 → 2057 ms).
+  - td_val_t: 24 → 16 bytes with td_val_as_slice / td_val_set_slice;
+    sizeof assert in test_val; arch doc updated. Cells 144 → 91.6 MiB.
+  - JSONL: top-level object-line path without object AST; zero-copy
+    unescaped strings (1M.jsonl 1478 → 845 ms, RSS 291 → 199 MiB).
+  - Describe: count-only distinct set without per-key mallocs
+    (2207 → 1763 ms).
+  - Cold-start: td_term_open sizes the TTY before the first buffer alloc
+    (cold pty-first-frame 2.38 → 2.28 ms).
+  - make test (1440 checks) and make smoke passed; make bench recorded
+    in docs/BENCHMARKS.md.
+  - VERSION 1.2.0; ROADMAP/P7/CHANGELOG/WHATNOW updated. P7 marked Done.
+
+
+FAILED
+
+  - 1M.jsonl load time target ≤500 ms: measured 845 ms.
+  - describe_sheet 1M target <1 s: measured 1763 ms.
+    Residual absolute timing is listed in WHATNOW for a later phase.
+
+
+HANDOFF
+
+  P7 is complete. Nothing is scheduled next; residual ≤500 ms / <1 s
+  targets wait on Fred if he wants another performance phase.

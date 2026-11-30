@@ -595,8 +595,8 @@ static td_expr_node_t *td_parse_primary(td_parser_t *p)
         node = td_alloc_node(p, TD_NODE_LIT);
         if (node) {
             node->as.lit.type = TD_TYPE_STR;
-            node->as.lit.as.s.data = p->tok.as.s.data;
-            node->as.lit.as.s.len = p->tok.as.s.len > UINT32_MAX
+            node->as.lit.as.data = p->tok.as.s.data;
+            node->as.lit.len = p->tok.as.s.len > UINT32_MAX
                                         ? UINT32_MAX
                                         : (uint32_t)p->tok.as.s.len;
         }
@@ -703,7 +703,7 @@ static td_expr_node_t *td_parse_primary(td_parser_t *p)
                         args_buf[1]->kind == TD_NODE_LIT &&
                         args_buf[1]->as.lit.type == TD_TYPE_STR) {
                         td_regex_item_t *item = calloc(1, sizeof(*item));
-                        const char *pat = args_buf[1]->as.lit.as.s.data;
+                        const char *pat = args_buf[1]->as.lit.as.data;
                         int rc;
 
                         if (!item) {
@@ -1067,7 +1067,7 @@ static bool td_expr_as_num(td_val_t v, td_num_t *out)
         return isfinite(out->f);
     case TD_TYPE_ANY:
     case TD_TYPE_STR: {
-        td_val_t pi = td_val_parse(v.as.s, TD_TYPE_INT);
+        td_val_t pi = td_val_parse(td_val_as_slice(v), TD_TYPE_INT);
 
         if (pi.type == TD_TYPE_INT) {
             out->is_int = true;
@@ -1075,7 +1075,7 @@ static bool td_expr_as_num(td_val_t v, td_num_t *out)
             out->f = (double)pi.as.i;
             return true;
         }
-        td_val_t pf = td_val_parse(v.as.s, TD_TYPE_FLOAT);
+        td_val_t pf = td_val_parse(td_val_as_slice(v), TD_TYPE_FLOAT);
 
         if (pf.type == TD_TYPE_FLOAT) {
             out->f = pf.as.f;
@@ -1095,7 +1095,7 @@ static bool td_expr_as_date(td_val_t v, int64_t *out)
         return true;
     }
     if (v.type == TD_TYPE_ANY || v.type == TD_TYPE_STR) {
-        td_val_t d = td_val_parse(v.as.s, TD_TYPE_DATE);
+        td_val_t d = td_val_parse(td_val_as_slice(v), TD_TYPE_DATE);
 
         if (d.type == TD_TYPE_DATE) {
             *out = d.as.i;
@@ -1119,7 +1119,7 @@ static bool td_expr_truthy(td_val_t v)
         return v.as.f != 0.0 && isfinite(v.as.f);
     case TD_TYPE_ANY:
     case TD_TYPE_STR:
-        return v.as.s.len > 0;
+        return v.len > 0;
     }
     return false;
 }
@@ -1139,8 +1139,8 @@ static td_val_t td_make_str_slice(td_arena_t *scratch, const char *data,
         memcpy(copy, data, len);
     copy[len] = '\0';
     v.type = TD_TYPE_STR;
-    v.as.s.data = copy;
-    v.as.s.len = len > UINT32_MAX ? UINT32_MAX : (uint32_t)len;
+    v.as.data = copy;
+    v.len = len > UINT32_MAX ? UINT32_MAX : (uint32_t)len;
     return v;
 }
 
@@ -1152,7 +1152,7 @@ static bool td_expr_to_slice(td_val_t v, td_arena_t *scratch,
     char *copy;
 
     if (v.type == TD_TYPE_STR || v.type == TD_TYPE_ANY) {
-        *out = v.as.s;
+        *out = td_val_as_slice(v);
         if (!out->data) {
             out->data = "";
             out->len = 0;
@@ -1297,8 +1297,7 @@ static td_val_t td_eval_call(const td_expr_node_t *n, td_eval_ctx_t *ctx)
             buf[i] = (char)(upper ? toupper(ch) : tolower(ch));
         }
         buf[s.len] = '\0';
-        return (td_val_t){ .type = TD_TYPE_STR,
-                           .as = { .s = { buf, s.len } } };
+        return td_val_make_slice(TD_TYPE_STR, (td_slice_t){ buf, s.len });
     }
     case TD_FN_TRIM: {
         td_slice_t s;
@@ -1419,8 +1418,8 @@ static td_val_t td_eval_call(const td_expr_node_t *n, td_eval_ctx_t *ctx)
             }
         }
         buf[w] = '\0';
-        return (td_val_t){ .type = TD_TYPE_STR,
-                           .as = { .s = { buf, (uint32_t)w } } };
+        return td_val_make_slice(TD_TYPE_STR,
+                                 (td_slice_t){ buf, (uint32_t)w });
     }
     case TD_FN_CONTAINS: {
         td_slice_t hay, needle;
@@ -1782,10 +1781,10 @@ static td_val_t td_eval_bin(const td_expr_node_t *n, td_eval_ctx_t *ctx)
         if (sr.len > 0)
             memcpy(buf + sl.len, sr.data, sr.len);
         buf[len] = '\0';
-        return (td_val_t){ .type = TD_TYPE_STR,
-                           .as = { .s = { buf, len > UINT32_MAX
-                                                   ? UINT32_MAX
-                                                   : (uint32_t)len } } };
+        return td_val_make_slice(
+            TD_TYPE_STR,
+            (td_slice_t){ buf, len > UINT32_MAX ? UINT32_MAX
+                                               : (uint32_t)len });
     }
 
     if (!l_num || !r_num) {
@@ -1924,8 +1923,8 @@ static td_val_t td_eval_node(const td_expr_node_t *n, td_eval_ctx_t *ctx)
     switch (n->kind) {
     case TD_NODE_LIT:
         if (n->as.lit.type == TD_TYPE_STR)
-            res = td_make_str_slice(ctx->scratch, n->as.lit.as.s.data,
-                                    n->as.lit.as.s.len);
+            res = td_make_str_slice(ctx->scratch, n->as.lit.as.data,
+                                    n->as.lit.len);
         else
             res = n->as.lit;
         break;

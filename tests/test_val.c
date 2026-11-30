@@ -14,6 +14,8 @@ void test_val(void)
     size_t n;
     td_val_t v;
 
+    TD_CHECK_INT(sizeof(td_val_t), 16);
+
     TD_CHECK_STR(td_type_sigil(TD_TYPE_ANY), " ");
     TD_CHECK_STR(td_type_sigil(TD_TYPE_STR), "~");
     TD_CHECK_STR(td_type_sigil(TD_TYPE_INT), "#");
@@ -66,8 +68,8 @@ void test_val(void)
 
     v = parse("hello", TD_TYPE_STR);
     TD_CHECK_INT(v.type, TD_TYPE_STR);
-    TD_CHECK_INT(v.as.s.len, 5);
-    TD_CHECK_INT(memcmp(v.as.s.data, "hello", 5), 0);
+    TD_CHECK_INT(v.len, 5);
+    TD_CHECK_INT(memcmp(v.as.data, "hello", 5), 0);
     TD_CHECK_INT(parse("hello", TD_TYPE_ANY).type, TD_TYPE_ANY);
 
     v = parse("42", TD_TYPE_INT);

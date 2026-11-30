@@ -232,7 +232,7 @@ static bool td_cmdlog_set_str_cell(td_sheet_t *s, size_t row, size_t col,
     if (!copy)
         return false;
     v.type = TD_TYPE_STR;
-    v.as.s = td_slice_from_cstr(copy);
+    td_val_set_slice(&(v), (td_type_t)(v).type, td_slice_from_cstr(copy));
     return td_sheet_set_cell(s, row, col, v);
 }
 

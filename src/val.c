@@ -299,11 +299,11 @@ td_val_t td_val_parse(td_slice_t raw, td_type_t target_type)
         return TD_VAL_ERR;
     case TD_TYPE_ANY:
         v.type = TD_TYPE_ANY;
-        v.as.s = raw;
+        td_val_set_slice(&(v), (td_type_t)(v).type, raw);
         return v;
     case TD_TYPE_STR:
         v.type = TD_TYPE_STR;
-        v.as.s = raw;
+        td_val_set_slice(&(v), (td_type_t)(v).type, raw);
         return v;
     case TD_TYPE_INT:
         if (td_parse_int64(raw, &v.as.i)) {
@@ -363,7 +363,7 @@ size_t td_val_format(td_val_t v, td_type_t col_type, char *buf, size_t cap)
         buf[0] = '\0';
 
     if (v.type == TD_TYPE_ANY && col_type != TD_TYPE_ANY) {
-        v = td_val_parse(v.as.s, col_type);
+        v = td_val_parse(td_val_as_slice(v), col_type);
     }
 
     switch (v.type) {
@@ -371,9 +371,9 @@ size_t td_val_format(td_val_t v, td_type_t col_type, char *buf, size_t cap)
         return 0;
     case TD_TYPE_ANY:
     case TD_TYPE_STR:
-        if (!v.as.s.data)
+        if (!v.as.data)
             return 0;
-        return td_copy_out(buf, cap, v.as.s.data, v.as.s.len);
+        return td_copy_out(buf, cap, v.as.data, v.len);
     case TD_TYPE_INT:
         n = snprintf(tmp, sizeof(tmp), "%" PRId64, v.as.i);
         break;
@@ -386,8 +386,8 @@ size_t td_val_format(td_val_t v, td_type_t col_type, char *buf, size_t cap)
     case TD_TYPE_DATE:
         return td_format_date(v.as.i, buf, cap);
     case TD_TYPE_ERR:
-        if (v.as.s.data && v.as.s.len)
-            return td_copy_out(buf, cap, v.as.s.data, v.as.s.len);
+        if (v.as.data && v.len)
+            return td_copy_out(buf, cap, v.as.data, v.len);
         return td_copy_out(buf, cap, "#ERR", 4);
     }
 
@@ -448,9 +448,9 @@ int td_val_cmp(td_val_t a, td_val_t b)
         break;
     case TD_TYPE_ANY:
     case TD_TYPE_STR:
-        return td_slice_cmp(a.as.s, b.as.s);
+        return td_slice_cmp(td_val_as_slice(a), td_val_as_slice(b));
     case TD_TYPE_ERR:
-        return td_slice_cmp(a.as.s, b.as.s);
+        return td_slice_cmp(td_val_as_slice(a), td_val_as_slice(b));
     }
 
     long double na = td_val_number(a);

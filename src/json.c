@@ -638,8 +638,8 @@ static td_val_t td_make_str_val(const char *s, size_t len)
     td_val_t v;
 
     v.type = TD_TYPE_STR;
-    v.as.s.data = s;
-    v.as.s.len = (uint32_t)len;
+    v.as.data = s;
+    v.len = (uint32_t)len;
     return v;
 }
 
@@ -835,6 +835,258 @@ static bool jrow_into_sheet(td_sheet_t *s, jcol_index_t *idx, jval_t *row)
     return true;
 }
 
+/* Zero-copy JSON string when it has no escapes; otherwise arena-unescape. */
+static bool jparse_string_to_td(jparse_t *jp, td_sheet_t *s, td_val_t *out)
+{
+    const char *p;
+    bool has_esc = false;
+
+    if (jp->p >= jp->end || *jp->p != '"') {
+        jerr(jp->err, jp->err_cap, "expected '\"'");
+        return false;
+    }
+    p = jp->p + 1;
+    while (p < jp->end) {
+        unsigned char c = (unsigned char)*p;
+
+        if (c == '"') {
+            if (!has_esc) {
+                *out = td_val_make_slice(
+                    TD_TYPE_STR,
+                    (td_slice_t){ jp->p + 1, (uint32_t)(p - (jp->p + 1)) });
+                jp->p = p + 1;
+                return true;
+            }
+            break;
+        }
+        if (c < 0x20) {
+            jerr(jp->err, jp->err_cap, "control char in JSON string");
+            return false;
+        }
+        if (c == '\\') {
+            has_esc = true;
+            p++;
+            if (p >= jp->end) {
+                jerr(jp->err, jp->err_cap, "unterminated JSON escape");
+                return false;
+            }
+            if (*p == 'u') {
+                p += 5;
+                continue;
+            }
+            p++;
+            continue;
+        }
+        p++;
+    }
+
+    {
+        char *str = jparse_string_raw(jp);
+        char *copy;
+
+        if (!str)
+            return false;
+        copy = td_arena_strdup(&s->arena, str);
+        jfree_ptr(jp, str);
+        if (!copy)
+            return false;
+        *out = td_val_make_slice(TD_TYPE_STR,
+                                 (td_slice_t){ copy, (uint32_t)strlen(copy) });
+        return true;
+    }
+}
+
+static bool jparse_number_td(jparse_t *jp, td_val_t *out)
+{
+    const char *start = jp->p;
+    bool is_float = false;
+    char buf[128];
+    size_t len;
+
+    if (jp->p < jp->end && *jp->p == '-')
+        jp->p++;
+    if (jp->p >= jp->end || !isdigit((unsigned char)*jp->p)) {
+        jerr(jp->err, jp->err_cap, "invalid JSON number");
+        return false;
+    }
+    while (jp->p < jp->end && isdigit((unsigned char)*jp->p))
+        jp->p++;
+    if (jp->p < jp->end && *jp->p == '.') {
+        is_float = true;
+        jp->p++;
+        if (jp->p >= jp->end || !isdigit((unsigned char)*jp->p)) {
+            jerr(jp->err, jp->err_cap, "invalid JSON fraction");
+            return false;
+        }
+        while (jp->p < jp->end && isdigit((unsigned char)*jp->p))
+            jp->p++;
+    }
+    if (jp->p < jp->end && (*jp->p == 'e' || *jp->p == 'E')) {
+        is_float = true;
+        jp->p++;
+        if (jp->p < jp->end && (*jp->p == '+' || *jp->p == '-'))
+            jp->p++;
+        if (jp->p >= jp->end || !isdigit((unsigned char)*jp->p)) {
+            jerr(jp->err, jp->err_cap, "invalid JSON exponent");
+            return false;
+        }
+        while (jp->p < jp->end && isdigit((unsigned char)*jp->p))
+            jp->p++;
+    }
+
+    len = (size_t)(jp->p - start);
+    if (len >= sizeof(buf)) {
+        jerr(jp->err, jp->err_cap, "JSON number too long");
+        return false;
+    }
+    memcpy(buf, start, len);
+    buf[len] = '\0';
+
+    if (!is_float) {
+        int64_t iv = 0;
+
+        if (tam_parse_i64(buf, len, 10, 0, &iv) == 0) {
+            out->type = TD_TYPE_INT;
+            out->len = 0;
+            out->as.i = iv;
+            return true;
+        }
+    }
+    {
+        double dv = 0;
+
+        if (tam_parse_f64(buf, len, 0, &dv) != 0) {
+            jerr(jp->err, jp->err_cap, "invalid JSON number");
+            return false;
+        }
+        out->type = TD_TYPE_FLOAT;
+        out->len = 0;
+        out->as.f = dv;
+        return true;
+    }
+}
+
+/* Parse one JSON value into a sheet cell without building a jval AST when
+ * the value is a scalar; nested arrays/objects still use the AST path. */
+static bool jparse_value_td(jparse_t *jp, td_sheet_t *s, td_val_t *out)
+{
+    jskip_ws(jp);
+    if (jp->p >= jp->end) {
+        jerr(jp->err, jp->err_cap, "unexpected end of JSON");
+        return false;
+    }
+    switch (*jp->p) {
+    case '"':
+        return jparse_string_to_td(jp, s, out);
+    case 'n':
+        if (jp->end - jp->p >= 4 && memcmp(jp->p, "null", 4) == 0) {
+            jp->p += 4;
+            *out = TD_VAL_NULL;
+            return true;
+        }
+        break;
+    case 't':
+        if (jp->end - jp->p >= 4 && memcmp(jp->p, "true", 4) == 0) {
+            jp->p += 4;
+            *out = td_make_str_val("true", 4);
+            return true;
+        }
+        break;
+    case 'f':
+        if (jp->end - jp->p >= 5 && memcmp(jp->p, "false", 5) == 0) {
+            jp->p += 5;
+            *out = td_make_str_val("false", 5);
+            return true;
+        }
+        break;
+    case '{':
+    case '[': {
+        jval_t *v = jparse_value(jp);
+
+        if (!v)
+            return false;
+        *out = jval_to_td(s, v);
+        return true;
+    }
+    case '-':
+    case '0':
+    case '1':
+    case '2':
+    case '3':
+    case '4':
+    case '5':
+    case '6':
+    case '7':
+    case '8':
+    case '9':
+        return jparse_number_td(jp, out);
+    default:
+        break;
+    }
+    jerr(jp->err, jp->err_cap, "invalid JSON value");
+    return false;
+}
+
+/* Stream one top-level JSON object into a new sheet row without an object AST. */
+static bool jjsonl_object_row(jparse_t *jp, td_sheet_t *s, jcol_index_t *idx)
+{
+    size_t ridx;
+
+    jskip_ws(jp);
+    if (jp->p >= jp->end || *jp->p != '{')
+        return false;
+    jp->p++;
+    ridx = td_sheet_add_row(s);
+    if (ridx == SIZE_MAX)
+        return false;
+
+    jskip_ws(jp);
+    if (jp->p < jp->end && *jp->p == '}') {
+        jp->p++;
+        return true;
+    }
+
+    for (;;) {
+        char *key;
+        td_val_t cell;
+        size_t col;
+
+        jskip_ws(jp);
+        key = jparse_string_raw(jp);
+        if (!key)
+            return false;
+        jskip_ws(jp);
+        if (jp->p >= jp->end || *jp->p != ':') {
+            jfree_ptr(jp, key);
+            jerr(jp->err, jp->err_cap, "expected ':' in JSON object");
+            return false;
+        }
+        jp->p++;
+        if (!jparse_value_td(jp, s, &cell)) {
+            jfree_ptr(jp, key);
+            return false;
+        }
+        col = jsheet_find_or_add_col(s, idx, key);
+        jfree_ptr(jp, key);
+        if (col == SIZE_MAX)
+            return false;
+        if (!td_sheet_set_cell(s, ridx, col, cell))
+            return false;
+
+        jskip_ws(jp);
+        if (jp->p < jp->end && *jp->p == ',') {
+            jp->p++;
+            continue;
+        }
+        if (jp->p < jp->end && *jp->p == '}') {
+            jp->p++;
+            return true;
+        }
+        jerr(jp->err, jp->err_cap, "expected ',' or '}' in JSON object");
+        return false;
+    }
+}
+
 static td_sheet_t *jrows_to_sheet(const char *name, const char *source_path,
                                   jval_t *const *rows, size_t nrows)
 {
@@ -939,24 +1191,32 @@ td_sheet_t *td_json_load_mem(const char *name, const char *source_path,
         }
 
         while (jp.p < jp.end) {
-            jval_t *v;
-
             jskip_ws(&jp);
             if (jp.p >= jp.end)
                 break;
-            v = jparse_value(&jp);
-            if (!v) {
-                jcol_index_free(&idx);
-                td_sheet_free(s);
-                td_arena_free(&scratch);
-                return NULL;
-            }
-            if (!jrow_into_sheet(s, &idx, v)) {
-                jcol_index_free(&idx);
-                td_sheet_free(s);
-                td_arena_free(&scratch);
-                jerr(err, err_cap, "out of memory");
-                return NULL;
+            if (jp.p < jp.end && *jp.p == '{') {
+                if (!jjsonl_object_row(&jp, s, &idx)) {
+                    jcol_index_free(&idx);
+                    td_sheet_free(s);
+                    td_arena_free(&scratch);
+                    return NULL;
+                }
+            } else {
+                jval_t *v = jparse_value(&jp);
+
+                if (!v) {
+                    jcol_index_free(&idx);
+                    td_sheet_free(s);
+                    td_arena_free(&scratch);
+                    return NULL;
+                }
+                if (!jrow_into_sheet(s, &idx, v)) {
+                    jcol_index_free(&idx);
+                    td_sheet_free(s);
+                    td_arena_free(&scratch);
+                    jerr(err, err_cap, "out of memory");
+                    return NULL;
+                }
             }
             td_arena_reset(&scratch);
         }

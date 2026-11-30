@@ -3,6 +3,19 @@
 All notable changes to `tam-grid` are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-11-30
+
+### Changed
+- Default `make install` prefix is `~/.local` (binary in `~/.local/bin`).
+- Cache evaluated sort keys before merge-sorting (`sort_col(str)` 1M
+  3015 → 2057 ms).
+- Shrink `td_val_t` from 24 to 16 bytes (1M×6 cells 144 → 91.6 MiB).
+- Stream common JSONL object lines without a per-line AST; zero-copy
+  unescaped strings (`1M.jsonl` load 1478 → 845 ms, RSS 291 → 199 MiB).
+- Count describe distinct values without per-key mallocs (`describe_sheet`
+  1M 2207 → 1763 ms).
+- Open the terminal at the real TTY size so frame buffers allocate once.
+
 ## [1.1.0] - 2026-11-30
 
 ### Changed

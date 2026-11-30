@@ -304,7 +304,9 @@ int td_term_open(td_term_t *t, const char *term, const char *locale)
         return -1;
     }
 
-    if (td_term_init(t, 24, 80, term, locale) != 0) {
+    /* Size first so we allocate frame buffers once at the real geometry. */
+    (void)td_tty_size(fd, &rows, &cols);
+    if (td_term_init(t, rows, cols, term, locale) != 0) {
         if (own_fd)
             close(fd);
         return -1;
@@ -329,16 +331,6 @@ int td_term_open(td_term_t *t, const char *term, const char *locale)
         return -1;
     }
     t->raw_active = true;
-
-    (void)td_tty_size(fd, &rows, &cols);
-    if (!td_alloc_buffers(t, rows, cols)) {
-        (void)tcsetattr(fd, TCSAFLUSH, &t->saved);
-        t->raw_active = false;
-        if (own_fd)
-            close(fd);
-        td_term_close(t);
-        return -1;
-    }
 
     t->opened = true;
     t->alternate = t->profile.alt_screen;

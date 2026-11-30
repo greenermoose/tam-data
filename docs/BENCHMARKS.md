@@ -104,11 +104,49 @@ Remaining load-time and describe headroom stay on the roadmap for **1.2.0** toge
 
 ---
 
+## `v1.2.0` Results (sort keys, 16-byte `td_val_t`, JSONL object path, distinct set)
+
+**Environment:** `Linux 7.3.5-arch1-1.1 x86_64`, `tam-grid 1.2.0`.
+
+### Suite 1: Startup Latency
+
+| Case | Mode | Median (ms) | Notes |
+| :--- | :--- | ---: | :--- |
+| `pty-first-frame --demo` | warm | **0.77** | was 0.81 |
+| `pty-first-frame --demo` | cold | **2.28** | was 2.38 |
+
+### Suite 2: Large-File Load & Peak RSS
+
+| Dataset | Scale | Load (ms) | Peak RSS (MiB) | Cells (MiB) | Notes |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| `1M.csv` (`mmap`) | 1M | **125.71** | **149.3** | **91.6** | was 115 ms / 194.9 MiB / 144 MiB cells |
+| `1M.jsonl` (`mmap+stream`) | 1M | **844.59** | **199.2** | **91.6** | was 1478 ms / 290.7 MiB |
+
+### Suite 3: Core Analytical Hotspots
+
+| Operation | 1M before 1.2.0 (ms) | 1M after (ms) |
+| :--- | ---: | ---: |
+| `sort_col(str)` | **3014.64** | **2056.90** |
+| `describe_sheet` | **2206.74** | **1762.72** |
+
+### Target status
+
+| Item | Target | Result |
+| :--- | :--- | :--- |
+| `sizeof(td_val_t)` | 16 | **16** (met) |
+| `1M.jsonl` peak RSS | ≤300 MiB | **199.2 MiB** (met) |
+| `1M.jsonl` load time | ≤500 ms | **845 ms** (improved; still above target) |
+| `describe_sheet` 1M×6 | &lt;1 s | **1763 ms** (improved; still above target) |
+| `sort_col(str)` 1M | faster than ~3 s | **2057 ms** (~32% faster) |
+| Cold PTY first-frame | toward warm 0–2 ms | **2.28 ms** median |
+
+Residual absolute timing targets (JSONL ≤500 ms, describe &lt;1 s) remain open beyond P7.
+
+---
+
 ## Identified Hotspots & Optimization Roadmap
 
 1. **JSONL Streaming Loader (`v1.1.0` — landed):** mmap + per-line scratch arena + column-name index. Peak RSS met; further load-time work remains.
 2. **`describe_sheet` Single-Pass (`v1.1.0` — landed):** one pass per column for count/nulls/errors/distinct/min/max/sum/mean/median/stdev. Faster than ten passes; distinct+median on wide string columns still dominate.
 3. **CSV Row Pre-Sizing & `madvise` (`v1.1.0` — landed):** `madvise(MADV_SEQUENTIAL)` on mmap and `td_sheet_reserve_rows` from a newline estimate.
-4. **String Sort & Compact Cell Representation (`v1.2.0`):**
-   - *Observed:* `sort_col(str)` takes `~3.07 s` on 1M rows, and `td_val_t` is 24 bytes/cell.
-   - *Target:* Pre-normalize/cache sort keys during `td_sheet_sort_col()` and evaluate a compact 16-byte `td_val_t` layout; continue JSONL load-time and describe tuning.
+4. **String Sort, Compact Cells, JSONL Object Path (`v1.2.0` — landed):** cached sort keys, 16-byte `td_val_t`, object-line JSONL without AST, count-only distinct, single TTY buffer alloc. Absolute ≤500 ms / &lt;1 s targets still open.

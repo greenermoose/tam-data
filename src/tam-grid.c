@@ -455,7 +455,7 @@ void td_view_render(td_term_t *t, td_stack_t *stack,
                 int pad = 0;
 
                 if (cell.type == TD_TYPE_ANY && col->type != TD_TYPE_ANY)
-                    cell = td_val_parse(cell.as.s, col->type);
+                    cell = td_val_parse(td_val_as_slice(cell), col->type);
                 td_val_format(cell, col->type, value, sizeof(value));
 
                 if (selected) {

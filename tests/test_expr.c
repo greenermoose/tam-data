@@ -197,7 +197,7 @@ void test_expr(void)
 
     v = eval_once(s, 0, "max(qty, raw_num, 2)", &scratch);
     TD_CHECK_INT(v.type, TD_TYPE_ANY);
-    TD_CHECK_INT(td_val_parse(v.as.s, TD_TYPE_INT).as.i, 7);
+    TD_CHECK_INT(td_val_parse(td_val_as_slice(v), TD_TYPE_INT).as.i, 7);
 
     v = eval_once(s, 0, "log(1)", &scratch);
     TD_CHECK_INT(v.type, TD_TYPE_FLOAT);

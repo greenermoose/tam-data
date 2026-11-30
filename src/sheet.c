@@ -384,7 +384,7 @@ td_val_t td_sheet_eval_cell(const td_sheet_t *s, size_t phys_row, size_t col)
         return TD_VAL_NULL;
     type = s->cols[col].type;
     if (v.type == TD_TYPE_ANY && type != TD_TYPE_ANY)
-        v = td_val_parse(v.as.s, type);
+        v = td_val_parse(td_val_as_slice(v), type);
     return v;
 }
 
@@ -624,7 +624,7 @@ static td_val_t td_cell_as_type(td_sheet_t *s, td_val_t v, td_type_t type)
             v.type = type;
             return v;
         }
-        return td_val_parse(v.as.s, type);
+        return td_val_parse(td_val_as_slice(v), type);
     }
 
     n = td_val_format(v, v.type, buf, sizeof(buf));
@@ -636,8 +636,8 @@ static td_val_t td_cell_as_type(td_sheet_t *s, td_val_t v, td_type_t type)
         if (!copy)
             return TD_VAL_ERR;
         v.type = type;
-        v.as.s.data = copy;
-        v.as.s.len = (uint32_t)n;
+        v.as.data = copy;
+        v.len = (uint32_t)n;
         return v;
     }
     return td_val_parse((td_slice_t){ buf, (uint32_t)n }, type);
@@ -971,7 +971,7 @@ static td_val_t td_sheet_eval_vis_cell(const td_sheet_t *s, size_t vis_row,
     td_type_t type = s->cols[col].type;
 
     if (v.type == TD_TYPE_ANY && type != TD_TYPE_ANY)
-        v = td_val_parse(v.as.s, type);
+        v = td_val_parse(td_val_as_slice(v), type);
     return v;
 }
 
@@ -980,7 +980,7 @@ static bool td_val_is_blank(td_val_t v)
     if (v.type == TD_TYPE_NULL)
         return true;
     if (v.type == TD_TYPE_ANY || v.type == TD_TYPE_STR)
-        return !v.as.s.data || v.as.s.len == 0;
+        return !v.as.data || v.len == 0;
     return false;
 }
 
@@ -1516,14 +1516,14 @@ static td_val_t td_clone_val_to_arena(td_arena_t *arena, td_val_t v, bool *ok)
 {
     *ok = true;
     if ((v.type == TD_TYPE_ANY || v.type == TD_TYPE_STR ||
-         v.type == TD_TYPE_ERR) && v.as.s.data) {
-        char *copy = td_arena_strndup(arena, v.as.s.data, v.as.s.len);
+         v.type == TD_TYPE_ERR) && v.as.data) {
+        char *copy = td_arena_strndup(arena, v.as.data, v.len);
 
         if (!copy) {
             *ok = false;
             return TD_VAL_ERR;
         }
-        v.as.s.data = copy;
+        v.as.data = copy;
     }
     return v;
 }
@@ -1666,8 +1666,7 @@ int td_sheet_footer_rows(const td_sheet_t *s, int term_rows)
 }
 
 typedef struct {
-    const td_sheet_t *sheet;
-    const size_t *cols;
+    const td_val_t *keys; /* phys_nrows * ncols, row-major by phys */
     size_t ncols;
     bool desc;
 } td_sort_ctx_t;
@@ -1679,25 +1678,15 @@ static td_val_t td_sheet_eval_phys_cell(const td_sheet_t *s, size_t phys,
     td_type_t type = s->cols[col].type;
 
     if (v.type == TD_TYPE_ANY && type != TD_TYPE_ANY)
-        v = td_val_parse(v.as.s, type);
+        v = td_val_parse(td_val_as_slice(v), type);
     return v;
 }
 
 static int td_sort_cmp(const td_sort_ctx_t *ctx, size_t phys_a, size_t phys_b)
 {
-    const td_sheet_t *s = ctx->sheet;
-
     for (size_t k = 0; k < ctx->ncols; k++) {
-        size_t col = ctx->cols[k];
-        td_val_t va;
-        td_val_t vb;
-        int cmp;
-
-        if (col >= s->ncols)
-            continue;
-        va = td_sheet_eval_phys_cell(s, phys_a, col);
-        vb = td_sheet_eval_phys_cell(s, phys_b, col);
-        cmp = td_val_cmp(va, vb);
+        int cmp = td_val_cmp(ctx->keys[phys_a * ctx->ncols + k],
+                             ctx->keys[phys_b * ctx->ncols + k]);
         if (cmp != 0)
             return ctx->desc ? -cmp : cmp;
     }
@@ -1727,8 +1716,10 @@ bool td_sheet_sort_cols(td_sheet_t *s, const size_t *cols, size_t ncols,
                         bool desc)
 {
     td_sort_ctx_t ctx;
-    size_t *scratch;
+    size_t *scratch = NULL;
+    td_val_t *keys = NULL;
     td_undo_entry_t e;
+    bool have_undo = false;
 
     if (!s || !cols || ncols == 0 || s->ncols == 0)
         return false;
@@ -1743,15 +1734,36 @@ bool td_sheet_sort_cols(td_sheet_t *s, const size_t *cols, size_t ncols,
     if (!scratch)
         return false;
 
-    if (s->record_undo &&
-        !td_undo_snapshot_rows(s, &e,
-                               desc ? "sort descending" : "sort ascending")) {
+    keys = malloc(s->phys_nrows * ncols * sizeof(*keys));
+    if (!keys) {
         free(scratch);
         return false;
     }
 
-    ctx.sheet = s;
-    ctx.cols = cols;
+    if (s->record_undo &&
+        !td_undo_snapshot_rows(s, &e,
+                               desc ? "sort descending" : "sort ascending")) {
+        free(keys);
+        free(scratch);
+        return false;
+    }
+    have_undo = s->record_undo;
+
+    for (size_t i = 0; i < s->nrows; i++) {
+        size_t phys = s->row_order[i];
+
+        if (phys >= s->phys_nrows) {
+            free(keys);
+            free(scratch);
+            if (have_undo)
+                td_undo_entry_free(&e);
+            return false;
+        }
+        for (size_t k = 0; k < ncols; k++)
+            keys[phys * ncols + k] = td_sheet_eval_phys_cell(s, phys, cols[k]);
+    }
+
+    ctx.keys = keys;
     ctx.ncols = ncols;
     ctx.desc = desc;
 
@@ -1769,9 +1781,10 @@ bool td_sheet_sort_cols(td_sheet_t *s, const size_t *cols, size_t ncols,
         memcpy(s->row_order, scratch, s->nrows * sizeof(*scratch));
     }
 
+    free(keys);
     free(scratch);
     td_invalidate_auto_widths(s);
-    if (s->record_undo)
+    if (have_undo)
         (void)td_undo_record(s, &e);
     return true;
 }
@@ -2125,7 +2138,7 @@ static td_val_t td_parse_text_for_col(td_sheet_t *s, size_t col,
     }
     v = td_val_parse(td_slice_from_cstr(copy), type);
     if (v.type == TD_TYPE_ERR)
-        v.as.s = td_slice_from_cstr(copy);
+        td_val_set_slice(&(v), (td_type_t)(v).type, td_slice_from_cstr(copy));
     return v;
 }
 
@@ -2146,11 +2159,11 @@ static td_val_t td_adapt_val_for_col(td_sheet_t *s, size_t col, td_val_t src,
     if (target == TD_TYPE_ANY || cloned.type == target)
         return cloned;
 
-    if (cloned.type == TD_TYPE_ERR && cloned.as.s.data) {
-        td_val_t parsed = td_val_parse(cloned.as.s, target);
+    if (cloned.type == TD_TYPE_ERR && cloned.as.data) {
+        td_val_t parsed = td_val_parse(td_val_as_slice(cloned), target);
 
         if (parsed.type == TD_TYPE_ERR)
-            parsed.as.s = cloned.as.s;
+            td_val_set_slice(&(parsed), (td_type_t)(parsed).type, td_val_as_slice(cloned));
         return parsed;
     }
 
@@ -2158,8 +2171,8 @@ static td_val_t td_adapt_val_for_col(td_sheet_t *s, size_t col, td_val_t src,
 
     if (conv.type == TD_TYPE_ERR &&
         (cloned.type == TD_TYPE_ANY || cloned.type == TD_TYPE_STR) &&
-        cloned.as.s.data)
-        conv.as.s = cloned.as.s;
+        cloned.as.data)
+        td_val_set_slice(&(conv), (td_type_t)(conv).type, td_val_as_slice(cloned));
     return conv;
 }
 
@@ -2786,8 +2799,8 @@ static td_val_t td_make_arena_slice_val(td_arena_t *a, const char *p,
         return TD_VAL_ERR;
     }
     v.type = TD_TYPE_ANY;
-    v.as.s.data = copy;
-    v.as.s.len = len > UINT32_MAX ? UINT32_MAX : (uint32_t)len;
+    v.as.data = copy;
+    v.len = len > UINT32_MAX ? UINT32_MAX : (uint32_t)len;
     return v;
 }
 

@@ -69,7 +69,7 @@ static void test_csv_rfc4180_and_bom(void)
     /* Zero-copy slice check on unescaped quoted field. */
     td_val_t c00 = td_sheet_get_cell(s, 0, 0);
     TD_CHECK_INT(c00.type, TD_TYPE_ANY);
-    TD_CHECK(c00.as.s.data >= raw && c00.as.s.data < raw + strlen(raw));
+    TD_CHECK(c00.as.data >= raw && c00.as.data < raw + strlen(raw));
     check_cell_str(s, 0, 0, "Smith, Alice");
 
     check_cell_str(s, 0, 1, "he said \"hi\"");

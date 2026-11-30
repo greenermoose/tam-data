@@ -81,8 +81,8 @@ static td_val_t td_meta_str(td_sheet_t *s, const char *text)
     if (!copy)
         return TD_VAL_NULL;
     v.type = TD_TYPE_STR;
-    v.as.s.data = copy;
-    v.as.s.len = (uint32_t)strlen(copy);
+    v.as.data = copy;
+    v.len = (uint32_t)strlen(copy);
     return v;
 }
 

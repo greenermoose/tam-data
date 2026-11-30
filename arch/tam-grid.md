@@ -14,7 +14,7 @@ This document describes the data structures, memory ownership model, and core al
 ### 1.2 Non-Owning Slices & Tagged Values (`src/val.h`, `src/val.c`)
 - **`td_slice_t`**: `{ const char *data; uint32_t len; }` — a non-owning view into `mmap_base`, `buf_base`, or `sheet->arena` (`data == NULL` denotes absent).
 - **`td_type_t`**: `TD_TYPE_ANY`, `TD_TYPE_STR`, `TD_TYPE_INT`, `TD_TYPE_FLOAT`, `TD_TYPE_CURRENCY`, `TD_TYPE_DATE`, `TD_TYPE_NULL`, `TD_TYPE_ERR`.
-- **`td_val_t`**: 24-byte tagged union `{ td_type_t type; union { td_slice_t s; int64_t i; double f; } as; }`.
+- **`td_val_t`**: 16-byte tagged value `{ uint8_t type; uint32_t len; union { const char *data; int64_t i; double f; } as; }` with `td_val_as_slice` / `td_val_set_slice` helpers.
 
 ---
 
@@ -63,7 +63,7 @@ This document describes the data structures, memory ownership model, and core al
 ## 4. Sorting, Expressions, Aggregation & Joins
 
 ### 4.1 Stable Multi-Column Merge Sort (`src/sheet.c`)
-- **`td_sheet_sort_cols()`** uses an iterative bottom-up **stable merge sort** (`td_merge_runs()`) over `row_order[]`, comparing multi-column keys with `td_sort_cmp()` (`td_sheet_eval_phys_cell` + `td_val_cmp`).
+- **`td_sheet_sort_cols()`** uses an iterative bottom-up **stable merge sort** (`td_merge_runs()`) over `row_order[]`. Sort keys are evaluated once into a contiguous `phys × ncols` cache; `td_sort_cmp()` compares cached `td_val_t`s only.
 
 ### 4.2 Expression Engine (`src/expr.h`, `src/expr.c`)
 - **Lexer & Recursive-Descent Parser**: `td_expr_compile()` parses ternary `?:`, logical `||`/`&&`, comparisons, arithmetic, right-associative `**` (`td_parse_pow`), unary ops, `${name}`/`$0` column refs, and 20 built-in functions up to `TD_EXPR_MAX_DEPTH` (128). AST nodes live in `expr->arena`; literal `match()` regexes are pre-compiled once into `expr->regexes` (`regex_t`).

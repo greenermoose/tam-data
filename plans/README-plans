@@ -51,4 +51,4 @@ IN THIS REPOSITORY
   P4-analytics-and-joins.md     0.5.0: aggregators, frequency, joins
   P5-expressions.md             0.6.0: C expression engine and columns
   P6-metasheets-and-v1.md       1.0.0: metasheets, plotting, loaders
-  P7-performance-and-libtam.md  1.0.1-1.1.0: benchmarks, perf, libtam
+  P7-performance-and-libtam.md  1.0.1-1.2.0: benchmarks, perf, libtam

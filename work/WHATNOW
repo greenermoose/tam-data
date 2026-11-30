@@ -3,43 +3,39 @@ WHATNOW
 What tam-grid is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W7
+Updated: 2026-11-30, with W8
 
 
 STATE
 
-  1.1.0 on dev: streaming JSONL (mmap + scratch arena + column index),
-  single-pass describe, and CSV row pre-sizing with madvise. Measured
-  in docs/BENCHMARKS.md: 1M.jsonl peak RSS 290.7 MiB (met ≤300); load
-  1478 ms (still above 500 ms); describe 2207 ms (still above 1 s);
-  1M.csv 115 ms / 194.9 MiB.
+  1.2.0 on dev: default make install to ~/.local; cached sort keys;
+  16-byte td_val_t; JSONL object-line fast path with zero-copy strings;
+  count-only describe distinct; single TTY-sized frame alloc. Measured
+  in docs/BENCHMARKS.md: 1M.jsonl 845 ms / 199 MiB; describe 1763 ms;
+  sort_col(str) 2057 ms; cells 91.6 MiB. P7 is done.
 
-  1.0.6 on dev: the command and repository are now tam-grid. Existing
-  settings and replay scripts still load.
+  1.1.0 on dev: streaming JSONL, single-pass describe, CSV reserve/
+  madvise (RSS target met; load/describe times carried into 1.2.0).
 
-  1.0.5 on dev: numbers in cells, expressions, JSON input, metasheets,
-  options and the command log are parsed with libtam's strict,
-  locale-independent tam_parse (libtam P04).
-
-  1.0.4 on dev: built and tested against libtam 0.20.7, which is
-  now the floor (libtam work/W36).
+  1.0.6 on dev: the command and repository are now tam-grid.
 
   tam-grid is a C17 rewrite of VisiData on libtam, for any terminal
   including the Linux console. Branch dev.
 
-  Phases 0 to 6 are complete (1.0.0, 2026-11-13). P7 performance work
-  through 1.1.0 is done; 1.2.0 remains.
+  Phases 0 to 7 are complete (1.2.0, 2026-11-30).
 
 
 NEXT
 
-  1. 1.2.0 (ROADMAP.md): cached string sort keys, a smaller td_val_t,
-     cold-start tuning, and further JSONL load-time / describe timing
-     toward the unfinished 1.1.0 targets (≤500 ms load, <1 s describe).
+  1. Nothing scheduled. Residual absolute targets from P7 (1M.jsonl
+     load ≤500 ms, describe_sheet <1 s) remain if Fred wants a later
+     performance phase; otherwise pick the next product theme.
+
 
 WAITING FOR FRED
 
-  Nothing.
+  Try build/tam-grid (or make install) for 1.2.0 before treating the
+  milestone as accepted.
 
 
 WATCH OUT

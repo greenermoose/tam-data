@@ -59,6 +59,7 @@ session by assuming it matches a different session.
 | GPL licensing, publication preparation, and initial GitHub publication | [preparation record](work/history/2026-11-12-publication-preparation.md) | Codex-assisted documentation, verification, and repository publication on Fred's explicit request; existing application source unchanged |
 | Rename to tam-grid | [rename record](work/W6-tam-grid) | Codex-assisted implementation and verification under Fred's direction |
 | 1.1.0 performance (streaming JSONL, single-pass describe, CSV reserve) | [performance record](work/W7-performance-1.1.0) | Cursor-assisted implementation and verification under Fred's direction |
+| 1.2.0 performance (sort keys, 16-byte `td_val_t`, JSONL object path, distinct set, `~/.local` install) | [performance record](work/W8-performance-1.2.0) | Cursor-assisted implementation and verification under Fred's direction |
 
 ### Publication preparation, 2026-11-15
 
