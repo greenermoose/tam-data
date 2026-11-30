@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "csv.h"
+#include <tam_parse.h>
 
 static const td_cmd_meta_t td_cmd_table[] = {
     { TD_CMD_LEFT,                "go-left",             "h",      false, "Move cursor left one column" },
@@ -315,14 +316,9 @@ static char *td_format_script_cell(const td_sheet_t *s, size_t vis_row,
 
 static bool td_parse_size_str(const char *s, size_t *out)
 {
-    char *end = NULL;
-    unsigned long long v;
+    uint64_t v = 0;
 
-    if (!s || !s[0] || s[0] == '-')
-        return false;
-    errno = 0;
-    v = strtoull(s, &end, 10);
-    if (errno == ERANGE || end == s || *end != '\0')
+    if (!s || tam_parse_u64(s, strlen(s), 10, 0, &v) != 0 || v > SIZE_MAX)
         return false;
     *out = (size_t)v;
     return true;

@@ -17,6 +17,7 @@
 #include <time.h>
 
 #include "utf8.h"
+#include <tam_parse.h>
 
 #define TD_EXPR_MAX_DEPTH 128
 
@@ -332,12 +333,11 @@ static void td_scan_col_ref(td_parser_t *p)
     }
 
     if (isdigit((unsigned char)*p->p)) {
-        char *end = NULL;
-        unsigned long long idx;
+        size_t run = strspn(p->p, "0123456789");
+        const char *end = p->p + run;
+        uint64_t idx = 0;
 
-        errno = 0;
-        idx = strtoull(p->p, &end, 10);
-        if (errno == ERANGE || end == p->p ||
+        if (tam_parse_u64(p->p, run, 10, 0, &idx) != 0 ||
             !p->sheet || idx >= p->sheet->ncols) {
             td_parse_fail(p, "column index out of range: $%.*s",
                           (int)(end > p->p ? end - p->p : 1), p->p);
@@ -393,12 +393,9 @@ static void td_scan_number(td_parser_t *p)
     num_str[len] = '\0';
 
     if (!is_float) {
-        char *end = NULL;
-        long long iv;
+        int64_t iv = 0;
 
-        errno = 0;
-        iv = strtoll(num_str, &end, 10);
-        if (errno != ERANGE && end == num_str + len) {
+        if (tam_parse_i64(num_str, len, 10, 0, &iv) == 0) {
             p->tok.kind = TD_TOK_INT;
             p->tok.as.i = (int64_t)iv;
             return;
@@ -407,12 +404,9 @@ static void td_scan_number(td_parser_t *p)
     }
 
     {
-        char *end = NULL;
-        double fv;
+        double fv = 0;
 
-        errno = 0;
-        fv = strtod(num_str, &end);
-        if (errno == ERANGE || end != num_str + len || !isfinite(fv)) {
+        if (tam_parse_f64(num_str, len, 0, &fv) != 0) {
             td_parse_fail(p, "numeric literal out of range: %s", num_str);
             return;
         }

@@ -38,6 +38,13 @@ void test_val(void)
     TD_CHECK(v.as.f > 1.49 && v.as.f < 1.51);
     TD_CHECK_INT(parse("nope", TD_TYPE_FLOAT).type, TD_TYPE_ERR);
     TD_CHECK_INT(parse("nan", TD_TYPE_FLOAT).type, TD_TYPE_ERR);
+    /* Locale-independent decimals only (tam_parse): no hex floats, no
+     * infinities, no comma decimal point. */
+    TD_CHECK_INT(parse("0x10", TD_TYPE_FLOAT).type, TD_TYPE_ERR);
+    TD_CHECK_INT(parse("inf", TD_TYPE_FLOAT).type, TD_TYPE_ERR);
+    TD_CHECK_INT(parse("1,5", TD_TYPE_FLOAT).type, TD_TYPE_ERR);
+    TD_CHECK(parse(".5", TD_TYPE_FLOAT).as.f > 0.49);
+    TD_CHECK(parse("2e3", TD_TYPE_FLOAT).as.f > 1999.0);
 
     v = parse("$1,234.50", TD_TYPE_CURRENCY);
     TD_CHECK_INT(v.type, TD_TYPE_CURRENCY);

@@ -26,6 +26,7 @@
 #include "plot.h"
 #include "utf8.h"
 #include "version.h"
+#include <tam_parse.h>
 
 static uint32_t td_first_cp(const char *s)
 {
@@ -575,20 +576,19 @@ static void td_set_message(char *buf, size_t cap, const char *fmt, ...)
 static bool td_parse_int_range(const char *text, long min_v, long max_v,
                                long *out)
 {
-    char *end = NULL;
-    long v;
+    int64_t v = 0;
 
-    if (!text || !text[0])
+    if (!text)
         return false;
-    errno = 0;
-    v = strtol(text, &end, 10);
-    if (errno == ERANGE || end == text)
+    /* Blanks around the number are allowed, as before. */
+    while (*text == ' ' || (*text >= '\t' && *text <= '\r'))
+        text++;
+    size_t n = strlen(text);
+    while (n > 0 && (text[n - 1] == ' ' || text[n - 1] == '\t'))
+        n--;
+    if (tam_parse_i64(text, n, 10, 0, &v) != 0 || v < min_v || v > max_v)
         return false;
-    while (*end == ' ' || *end == '\t')
-        end++;
-    if (*end != '\0' || v < min_v || v > max_v)
-        return false;
-    *out = v;
+    *out = (long)v;
     return true;
 }
 

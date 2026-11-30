@@ -12,6 +12,7 @@
 #include "cmdlog.h"
 #include "formats.h"
 #include "tam.h"
+#include <tam_parse.h>
 
 typedef struct {
     uint64_t *sheet_ids;
@@ -352,10 +353,9 @@ bool td_meta_cols_apply_edit(td_sheet_t *cols_sheet, td_stack_t *stack,
         return td_sheet_set_col_type(target, ref.col_idx, t);
     }
     case 3: { /* width */
-        char *end = NULL;
-        long w = strtol(buf, &end, 10);
+        int64_t w = 0;
 
-        if (!buf[0] || !end || *end != '\0' || w < 0 || w > 500) {
+        if (tam_parse_i64(buf, strlen(buf), 10, 0, &w) != 0 || w < 0 || w > 500) {
             td_meta_err(err, err_cap, "width must be 0..500");
             return false;
         }

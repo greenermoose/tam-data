@@ -8,6 +8,12 @@ Updated: 2026-11-30, with the libtam 0.20.7 upgrade (libtam work/W36)
 
 STATE
 
+  1.0.5 on dev: numbers in cells, expressions, JSON input, metasheets, options
+  and the command log are parsed with libtam's strict, locale-independent
+  tam_parse (libtam P04). Hex floats (0x10), inf and a comma decimal point
+  are no longer read as numbers; a JSON number beyond double range is an
+  error instead of inf.
+
   1.0.4 on dev: built and tested against libtam 0.20.7, which is
   now the floor (libtam work/W36).
 

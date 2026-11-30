@@ -7,6 +7,7 @@
 
 #include "sheet.h"
 #include "tam.h"
+#include <tam_parse.h>
 
 typedef struct {
     const char *name;
@@ -190,10 +191,9 @@ bool td_options_set_by_name(td_options_t *opts, const char *name,
         return true;
     }
     if (strcmp(name, "auto_width_cap") == 0) {
-        char *end = NULL;
-        long v = strtol(value, &end, 10);
+        int64_t v = 0;
 
-        if (!value[0] || !end || *end != '\0' || v < 3 || v > 200) {
+        if (tam_parse_i64(value, strlen(value), 10, 0, &v) != 0 || v < 3 || v > 200) {
             td_opt_err(err, err_cap, "auto_width_cap must be 3..200");
             return false;
         }

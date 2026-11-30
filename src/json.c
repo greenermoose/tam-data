@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "utf8.h"
+#include <tam_parse.h>
 
 typedef enum {
     J_NULL = 0,
@@ -273,12 +274,9 @@ static jval_t *jparse_number(jparse_t *jp)
     buf[len] = '\0';
 
     if (!is_float) {
-        char *endp = NULL;
-        long long iv;
+        int64_t iv = 0;
 
-        errno = 0;
-        iv = strtoll(buf, &endp, 10);
-        if (errno == 0 && endp && *endp == '\0') {
+        if (tam_parse_i64(buf, len, 10, 0, &iv) == 0) {
             v = jval_new(J_INT);
             if (v)
                 v->as.i = (int64_t)iv;
@@ -287,12 +285,9 @@ static jval_t *jparse_number(jparse_t *jp)
     }
 
     {
-        char *endp = NULL;
-        double dv;
+        double dv = 0;
 
-        errno = 0;
-        dv = strtod(buf, &endp);
-        if (!endp || *endp != '\0') {
+        if (tam_parse_f64(buf, len, 0, &dv) != 0) {
             jerr(jp->err, jp->err_cap, "invalid JSON number");
             return NULL;
         }

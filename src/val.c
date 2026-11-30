@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <tam_parse.h>
 
 td_slice_t td_slice_from_cstr(const char *s)
 {
@@ -115,20 +116,13 @@ static size_t td_copy_out(char *buf, size_t cap, const char *src, size_t len)
 static bool td_parse_int64(td_slice_t raw, int64_t *out)
 {
     td_slice_t s = td_slice_trim(raw);
-    char tmp[64];
-    char *end = NULL;
-    long long v;
+    int64_t v = 0;
 
-    if (s.len == 0 || s.len >= sizeof(tmp))
+    if (s.len == 0 || s.len >= 64)
         return false;
-    memcpy(tmp, s.data, s.len);
-    tmp[s.len] = '\0';
-
-    errno = 0;
-    v = strtoll(tmp, &end, 10);
-    if (errno == ERANGE || end == tmp || *end != '\0')
+    if (tam_parse_i64(s.data, s.len, 10, 0, &v) != 0)
         return false;
-    *out = (int64_t)v;
+    *out = v;
     return true;
 }
 
@@ -138,8 +132,7 @@ static bool td_parse_double(td_slice_t raw, bool currency, double *out)
     char tmp[128];
     size_t n = 0;
     bool negative = false;
-    char *end = NULL;
-    double v;
+    double v = 0;
 
     if (s.len == 0)
         return false;
@@ -169,9 +162,7 @@ static bool td_parse_double(td_slice_t raw, bool currency, double *out)
     if (n == 0)
         return false;
 
-    errno = 0;
-    v = strtod(tmp, &end);
-    if (errno == ERANGE || end == tmp || *end != '\0' || !isfinite(v))
+    if (tam_parse_f64(tmp, n, 0, &v) != 0)
         return false;
     *out = negative ? -v : v;
     return true;
