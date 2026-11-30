@@ -81,9 +81,9 @@ BUGS IN OTHER PROJECTS
 
 IN THIS REPOSITORY
 
-  Scope: bugs in tam-data and notable bugs in the projects tracked in
+  Scope: bugs in tam-grid and notable bugs in the projects tracked in
   ideas/. An ecosystem bug is recorded with how it was diagnosed and
-  fixed, and whether tam-data shares the same risk.
+  fixed, and whether tam-grid shares the same risk.
 
   Core features: the loaders, the sheet and its navigation, the
   expression engine and the terminal renderer.

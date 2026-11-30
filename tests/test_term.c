@@ -1,7 +1,7 @@
 #include <string.h>
 
 #include "sheet.h"
-#include "tam-data.h"
+#include "tam-grid.h"
 #include "term.h"
 #include "test.h"
 

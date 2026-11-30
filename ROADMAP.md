@@ -1,6 +1,6 @@
-# tam-data roadmap
+# tam-grid roadmap
 
-`tam-data` is Tamlinux's pure-C17, zero-Python tabular data explorer and
+`tam-grid` is Tamlinux's pure-C17, zero-Python tabular data explorer and
 editor inspired by VisiData, built on `libtam`.
 
 - **Current version:** `1.0.5` (branch `dev`)

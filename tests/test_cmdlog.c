@@ -6,7 +6,7 @@
 #include "clipboard.h"
 #include "cmdlog.h"
 #include "csv.h"
-#include "tam-data.h"
+#include "tam-grid.h"
 #include "test.h"
 
 static bool replay_cb(td_cmd_t cmd, const char *input, void *ctx,
@@ -104,7 +104,7 @@ void test_cmdlog(void)
     TD_CHECK_INT(cl->nrows, 5);
     TD_CHECK_INT(cl->ncols, 7);
 
-    snprintf(tmp_path, sizeof(tmp_path), "/tmp/tam-data-test-%ld.vd",
+    snprintf(tmp_path, sizeof(tmp_path), "/tmp/tam-grid-test-%ld.vd",
              (long)getpid());
     TD_CHECK(td_csv_save_sheet(cl, tmp_path, '\0', err, sizeof(err)));
     td_sheet_free(cl);

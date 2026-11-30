@@ -9,7 +9,7 @@
 #include "metasheets.h"
 #include "options.h"
 #include "sheet.h"
-#include "tam-data.h"
+#include "tam-grid.h"
 
 static td_sheet_t *make_sample(const char *name)
 {

@@ -34,7 +34,7 @@
 #include "version.h"
 
 #define BENCH_DIR       "build/bench"
-#define BENCH_DEFAULT_BIN "./build/tam-data"
+#define BENCH_DEFAULT_BIN "./build/tam-grid"
 
 typedef struct {
     bool full;
@@ -381,7 +381,7 @@ static bool run_pty_first_frame_once(char *const argv[], double *ms_out,
             first_frame_ms = now_ms() - t0;
     }
 
-    /* Ask tam-data to quit cleanly and drain remaining output. */
+    /* Ask tam-grid to quit cleanly and drain remaining output. */
     (void)write(master, "q", 1);
     for (int i = 0; i < 50; i++) {
         struct pollfd dp = { .fd = master, .events = POLLIN, .revents = 0 };
@@ -762,7 +762,7 @@ static void print_results(void)
 
     memset(&uts, 0, sizeof(uts));
     (void)uname(&uts);
-    printf("\n=== tam-data %s (%s) Benchmark Results [%s %s %s] ===\n",
+    printf("\n=== tam-grid %s (%s) Benchmark Results [%s %s %s] ===\n",
            td_version(), td_build_id()[0] ? td_build_id() : "dev",
            uts.sysname, uts.release, uts.machine);
 
@@ -870,12 +870,12 @@ static bool write_csv(const char *path)
 static void usage(FILE *out)
 {
     fprintf(out,
-            "Usage: bench_tam-data [options]\n"
+            "Usage: bench_tam-grid [options]\n"
             "  --quick          Run startup + 100k benchmarks (default)\n"
             "  --full           Run startup + 100k + 1M benchmarks\n"
             "  --regen          Force regeneration of synthetic datasets\n"
             "  --filter SUITE   Run only: startup, load, or ops\n"
-            "  --bin PATH       tam-data binary path (default: %s)\n"
+            "  --bin PATH       tam-grid binary path (default: %s)\n"
             "  --json PATH      Write JSON results\n"
             "  --csv PATH       Write CSV results\n"
             "  --seed N         PRNG seed (default: 0x9E3779B97F4A7C15)\n",

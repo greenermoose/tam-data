@@ -7,7 +7,7 @@
 #include "agg.h"
 #include "cmdlog.h"
 #include "csv.h"
-#include "tam-data.h"
+#include "tam-grid.h"
 
 static bool approx(double a, double b, double tol)
 {

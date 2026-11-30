@@ -1,4 +1,4 @@
-# tam-data - terminal spreadsheet multitool
+# tam-grid - terminal spreadsheet multitool
 #
 # Phase 0: strict C17 build linking libtam statically, plus an ASan/UBSan
 # unit-test harness. libtam 0.10.0 or later is discovered with
@@ -51,17 +51,17 @@ TD_BUILD_ID := $(shell git -C $(CURDIR) describe --always --dirty 2>/dev/null)
 CPPFLAGS += -DTD_BUILD_ID=\"$(TD_BUILD_ID)\"
 
 BUILD    := build
-BIN       := $(BUILD)/tam-data
-TEST_BIN  := $(BUILD)/test_tam-data
-BENCH_BIN := $(BUILD)/bench_tam-data
+BIN       := $(BUILD)/tam-grid
+TEST_BIN  := $(BUILD)/test_tam-grid
+BENCH_BIN := $(BUILD)/bench_tam-grid
 
 SRC := src/arena.c src/val.c src/expr.c src/sheet.c src/csv.c src/json.c \
        src/formats.c src/options.c src/metasheets.c src/plot.c src/term.c \
-       src/input.c src/clipboard.c src/cmdlog.c src/agg.c src/tam-data.c
+       src/input.c src/clipboard.c src/cmdlog.c src/agg.c src/tam-grid.c
 DEPS := src/version.h src/utf8.h src/arena.h src/val.h src/expr.h src/sheet.h \
         src/csv.h src/json.h src/formats.h src/options.h src/metasheets.h \
         src/plot.h src/term.h src/input.h src/clipboard.h src/cmdlog.h \
-        src/agg.h src/tam-data.h
+        src/agg.h src/tam-grid.h
 
 VERSION_FILE := VERSION
 TD_VERSION := $(shell tr -d '[:space:]' < $(VERSION_FILE))
@@ -104,8 +104,8 @@ TEST_SRCS := tests/test_main.c tests/test_arena.c tests/test_val.c \
              tests/test_plot.c tests/test_formats.c
 TEST_OBJS := $(TEST_SRCS:tests/%.c=$(BUILD)/test/%.o) \
              $(SRC:src/%.c=$(BUILD)/test/src/%.o)
-BENCH_OBJS := $(filter-out $(BUILD)/obj/tam-data.o,$(OBJS)) \
-              $(BUILD)/bench_obj/bench_tam_data.o
+BENCH_OBJS := $(filter-out $(BUILD)/obj/tam-grid.o,$(OBJS)) \
+              $(BUILD)/bench_obj/bench_tam_grid.o
 
 TEST_CFLAGS  ?= -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 TEST_LDFLAGS ?= -fsanitize=address,undefined
@@ -128,7 +128,7 @@ $(BUILD)/.flags: FORCE | $(BUILD)
 
 libtam-check:
 ifneq ($(LIBTAM_ERROR),)
-	@printf '%s\n' 'tam-data: cannot build: $(LIBTAM_ERROR).' \
+	@printf '%s\n' 'tam-grid: cannot build: $(LIBTAM_ERROR).' \
 		'  Install libtam 0.20.7 or later first:   make -C <libtam checkout> install PREFIX=<prefix>' \
 		'  then let pkg-config see it:   export PKG_CONFIG_PATH=<prefix>/lib/pkgconfig' \
 		'  or name the prefix:   make LIBTAM_PREFIX=<prefix>' >&2
@@ -143,7 +143,7 @@ $(BIN): $(OBJS) | $(BUILD)
 
 $(BUILD)/test/src/%.o: src/%.c $(DEPS) $(BUILD)/.flags | $(BUILD) libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_CFLAGS) $(LIBTAM_CFLAGS) \
-		-DTD_TAM_DATA_NO_MAIN -c $< -o $@
+		-DTD_TAM_GRID_NO_MAIN -c $< -o $@
 
 $(BUILD)/test/%.o: tests/%.c tests/test.h $(DEPS) $(BUILD)/.flags | $(BUILD) libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_CFLAGS) $(LIBTAM_CFLAGS) -c $< -o $@
@@ -175,10 +175,10 @@ bench: $(BIN) $(BENCH_BIN)
 
 install: $(BIN)
 	install -d $(DESTDIR)$(BINDIR)
-	install -m 755 $(BIN) $(DESTDIR)$(BINDIR)/tam-data
+	install -m 755 $(BIN) $(DESTDIR)$(BINDIR)/tam-grid
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/tam-data
+	rm -f $(DESTDIR)$(BINDIR)/tam-grid
 
 clean:
 	rm -rf $(BUILD)

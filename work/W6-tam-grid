@@ -1,0 +1,23 @@
+W6 TAM-GRID RENAME
+
+Date: 2026-11-30
+AI harness: Codex 0.172.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Change the name of tam-data to tam-grid. Both the command and the repo should be called tam-grid."
+  Fred: "Implement the plan."
+
+DONE
+
+  Renamed the command and checkout identity. The sanitizer and smoke
+  suites passed, including config fallback and existing script replay.
+
+FAILED
+
+  Nothing in this slice.
+
+HANDOFF
+
+  Rename the command and repository to tam-grid.

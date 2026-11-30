@@ -239,8 +239,8 @@ static int td_options_ini_cb(void *user, const char *section, const char *name,
 {
     td_ini_load_ctx_t *ctx = (td_ini_load_ctx_t *)user;
 
-    if (section && section[0] != '\0' && strcmp(section, "tam-data") != 0 &&
-        strcmp(section, "general") != 0) {
+    if (section && section[0] != '\0' && strcmp(section, "tam-grid") != 0 &&
+        strcmp(section, "tam-data") != 0 && strcmp(section, "general") != 0) {
         return 0;
     }
     if (!td_options_set_by_name(ctx->opts, name, value ? value : "",
@@ -251,45 +251,55 @@ static int td_options_ini_cb(void *user, const char *section, const char *name,
     return 0;
 }
 
-static char *td_resolve_config_path(const td_options_t *opts,
-                                    const char *override_path, bool create)
-{
-    const char *p = override_path ? override_path : (opts ? opts->config_path : NULL);
-
-    if (p && p[0])
-        return strdup(p);
-    return tam_xdg_path(TAM_XDG_CONFIG, "tam-data", "config.ini", create);
-}
-
 bool td_options_load(td_options_t *opts, const char *override_path,
                      char *err, size_t err_cap)
 {
+    const char *requested;
+    const char *read_path;
     char *path;
+    char *legacy = NULL;
     td_ini_load_ctx_t ctx;
     int rc;
 
     if (!opts)
         return false;
-    path = td_resolve_config_path(opts, override_path, false);
+    requested = override_path ? override_path :
+                (opts->default_config_path ? NULL : opts->config_path);
+    bool use_default = !requested || !requested[0];
+    path = use_default ? tam_xdg_path(TAM_XDG_CONFIG, "tam-grid",
+                                      "config.ini", false) : strdup(requested);
     if (!path)
         return true; /* no XDG_CONFIG_HOME or HOME: use defaults */
 
     free(opts->config_path);
     opts->config_path = path;
+    opts->default_config_path = use_default;
+    read_path = path;
 
-    if (!tam_fs_file_exists(path))
-        return true;
+    if (!tam_fs_file_exists(path) && errno == ENOENT) {
+        if (use_default)
+            legacy = tam_xdg_path(TAM_XDG_CONFIG, "tam-data", "config.ini", false);
+        if (!legacy)
+            return true;
+        read_path = legacy;
+        if (!tam_fs_file_exists(read_path) && errno == ENOENT) {
+            free(legacy);
+            return true;
+        }
+    }
 
     ctx.opts = opts;
     ctx.err = err;
     ctx.err_cap = err_cap;
     ctx.ok = true;
-    rc = tam_ini_parse_file(path, td_options_ini_cb, &ctx);
+    rc = tam_ini_parse_file(read_path, td_options_ini_cb, &ctx);
     if (rc < 0) {
         if (err && err_cap > 0)
-            snprintf(err, err_cap, "failed to read config: %s", path);
+            snprintf(err, err_cap, "failed to read config: %s", read_path);
+        free(legacy);
         return false;
     }
+    free(legacy);
     return ctx.ok;
 }
 
@@ -302,13 +312,16 @@ bool td_options_save(const td_options_t *opts, const char *override_path,
 
     if (!opts)
         return false;
-    path = td_resolve_config_path(opts, override_path, true);
+    const char *requested = override_path ? override_path :
+                            (opts->default_config_path ? NULL : opts->config_path);
+    path = requested && requested[0] ? strdup(requested) :
+           tam_xdg_path(TAM_XDG_CONFIG, "tam-grid", "config.ini", true);
     if (!path) {
         td_opt_err(err, err_cap, "cannot resolve config path");
         return false;
     }
 
-    out = tam_str_new("[tam-data]\n");
+    out = tam_str_new("[tam-grid]\n");
     if (!out) {
         free(path);
         td_opt_err(err, err_cap, "out of memory");

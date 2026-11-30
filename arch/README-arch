@@ -30,7 +30,7 @@ KEEPING IT TRUE
 
 IN THIS REPOSITORY
 
-  tam-data.md   the data structures and algorithms in src/, and the
+  tam-grid.md   the data structures and algorithms in src/, and the
                 trade-offs behind them: pure C17, minimal dependencies,
                 libtam-only linkage, and first-class Linux virtual
                 consoles.

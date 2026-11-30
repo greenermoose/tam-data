@@ -1,5 +1,5 @@
-#ifndef TD_TAM_DATA_H
-#define TD_TAM_DATA_H
+#ifndef TD_TAM_GRID_H
+#define TD_TAM_GRID_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -41,4 +41,4 @@ td_sheet_t *td_demo_sheet(void);
 bool td_exec_action(td_cmd_t cmd, const char *input_arg, td_exec_ctx_t *ctx,
                     char *err, size_t err_cap);
 
-#endif /* TD_TAM_DATA_H */
+#endif /* TD_TAM_GRID_H */

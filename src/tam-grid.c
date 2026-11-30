@@ -5,7 +5,7 @@
 #define _GNU_SOURCE
 #endif
 
-#include "tam-data.h"
+#include "tam-grid.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -90,7 +90,7 @@ static void td_render_status(td_term_t *t, td_stack_t *stack,
             snprintf(right, sizeof(right), "%zu rows (%zu selected)",
                      s->nrows, s->nselected);
     } else {
-        snprintf(left, sizeof(left), "[%zu/%zu] tam-data",
+        snprintf(left, sizeof(left), "[%zu/%zu] tam-grid",
                  stack->len, stack->len);
         snprintf(right, sizeof(right), "%s", "");
     }
@@ -1493,12 +1493,12 @@ bool td_exec_action(td_cmd_t cmd, const char *input_arg, td_exec_ctx_t *ctx,
     return ok;
 }
 
-#ifndef TD_TAM_DATA_NO_MAIN
+#ifndef TD_TAM_GRID_NO_MAIN
 
 static void td_usage(FILE *out)
 {
     fprintf(out,
-        "usage: tam-data [options] [file ...]\n"
+        "usage: tam-grid [options] [file ...]\n"
         "\n"
         "Options:\n"
         "  -d, --delimiter CHAR  explicit field delimiter (use \\t for tab)\n"
@@ -1558,7 +1558,7 @@ static void td_usage(FILE *out)
         "  . / g.                terminal scatter plot / bar chart\n"
         "  Space / Ctrl+H        open command palette / help sheet\n"
         "  Ctrl+S                save sheet atomically to CSV/TSV/JSON/JSONL/.vd\n"
-        "  q / gq                pop sheet / quit tam-data\n"
+        "  q / gq                pop sheet / quit tam-grid\n"
         "  Ctrl+L                full redraw\n");
 }
 
@@ -1903,7 +1903,7 @@ int main(int argc, char **argv)
     if (argc > 1) {
         files = calloc((size_t)argc, sizeof(*files));
         if (!files) {
-            fprintf(stderr, "tam-data: out of memory\n");
+            fprintf(stderr, "tam-grid: out of memory\n");
             td_cleanup_early(files, &opts, &clip, &cmdlog);
             return 1;
         }
@@ -1919,9 +1919,9 @@ int main(int argc, char **argv)
         if (!stop_flags && arg[0] == '-' && arg[1] != '\0') {
             if (strcmp(arg, "--version") == 0 || strcmp(arg, "-v") == 0) {
                 if (td_build_id()[0])
-                    printf("tam-data %s (%s)\n", td_version(), td_build_id());
+                    printf("tam-grid %s (%s)\n", td_version(), td_build_id());
                 else
-                    printf("tam-data %s\n", td_version());
+                    printf("tam-grid %s\n", td_version());
                 td_cleanup_early(files, &opts, &clip, &cmdlog);
                 return 0;
             }
@@ -1971,7 +1971,7 @@ int main(int argc, char **argv)
             }
             if (strcmp(arg, "--config") == 0) {
                 if (i + 1 >= argc || !argv[i + 1][0]) {
-                    fprintf(stderr, "tam-data: --config requires a file path\n");
+                    fprintf(stderr, "tam-grid: --config requires a file path\n");
                     td_cleanup_early(files, &opts, &clip, &cmdlog);
                     return 2;
                 }
@@ -1984,7 +1984,7 @@ int main(int argc, char **argv)
             }
             if (strcmp(arg, "-p") == 0 || strcmp(arg, "--play") == 0) {
                 if (i + 1 >= argc || !argv[i + 1][0]) {
-                    fprintf(stderr, "tam-data: %s requires a script path\n",
+                    fprintf(stderr, "tam-grid: %s requires a script path\n",
                             arg);
                     td_cleanup_early(files, &opts, &clip, &cmdlog);
                     return 2;
@@ -1994,7 +1994,7 @@ int main(int argc, char **argv)
             }
             if (strncmp(arg, "--play=", 7) == 0) {
                 if (!arg[7]) {
-                    fprintf(stderr, "tam-data: --play requires a script path\n");
+                    fprintf(stderr, "tam-grid: --play requires a script path\n");
                     td_cleanup_early(files, &opts, &clip, &cmdlog);
                     return 2;
                 }
@@ -2004,7 +2004,7 @@ int main(int argc, char **argv)
             if (strcmp(arg, "-d") == 0 || strcmp(arg, "--delimiter") == 0) {
                 if (i + 1 >= argc ||
                     !td_parse_delimiter_arg(argv[i + 1], &csv_opts.delimiter)) {
-                    fprintf(stderr, "tam-data: %s requires a single-character delimiter\n",
+                    fprintf(stderr, "tam-grid: %s requires a single-character delimiter\n",
                             arg);
                     td_cleanup_early(files, &opts, &clip, &cmdlog);
                     return 2;
@@ -2014,7 +2014,7 @@ int main(int argc, char **argv)
             }
             if (strncmp(arg, "--delimiter=", 12) == 0) {
                 if (!td_parse_delimiter_arg(arg + 12, &csv_opts.delimiter)) {
-                    fprintf(stderr, "tam-data: invalid delimiter: %s\n",
+                    fprintf(stderr, "tam-grid: invalid delimiter: %s\n",
                             arg + 12);
                     td_cleanup_early(files, &opts, &clip, &cmdlog);
                     return 2;
@@ -2023,14 +2023,14 @@ int main(int argc, char **argv)
             }
             if (strncmp(arg, "-d", 2) == 0 && arg[2] != '\0') {
                 if (!td_parse_delimiter_arg(arg + 2, &csv_opts.delimiter)) {
-                    fprintf(stderr, "tam-data: invalid delimiter: %s\n",
+                    fprintf(stderr, "tam-grid: invalid delimiter: %s\n",
                             arg + 2);
                     td_cleanup_early(files, &opts, &clip, &cmdlog);
                     return 2;
                 }
                 continue;
             }
-            fprintf(stderr, "tam-data: unknown argument: %s\n", arg);
+            fprintf(stderr, "tam-grid: unknown argument: %s\n", arg);
             td_usage(stderr);
             td_cleanup_early(files, &opts, &clip, &cmdlog);
             return 2;
@@ -2039,7 +2039,7 @@ int main(int argc, char **argv)
     }
 
     if (!td_options_load(&opts, config_path, err, sizeof(err))) {
-        fprintf(stderr, "tam-data: config warning: %s\n", err);
+        fprintf(stderr, "tam-grid: config warning: %s\n", err);
         err[0] = '\0';
     }
     if (csv_opts.delimiter == '\0' && opts.default_delimiter != '\0')
@@ -2051,7 +2051,7 @@ int main(int argc, char **argv)
         td_sheet_t *sheet = td_ps_load(err, sizeof(err));
 
         if (!sheet || !td_stack_push(&stack, sheet)) {
-            fprintf(stderr, "tam-data: %s\n",
+            fprintf(stderr, "tam-grid: %s\n",
                     err[0] ? err : "failed to load process table");
             td_sheet_free(sheet);
             td_stack_free(&stack);
@@ -2075,7 +2075,7 @@ int main(int argc, char **argv)
                                      err, sizeof(err));
             }
             if (!sheet || !td_stack_push(&stack, sheet)) {
-                fprintf(stderr, "tam-data: %s\n",
+                fprintf(stderr, "tam-grid: %s\n",
                         err[0] ? err : "failed to load input");
                 td_sheet_free(sheet);
                 td_stack_free(&stack);
@@ -2091,7 +2091,7 @@ int main(int argc, char **argv)
                                            err, sizeof(err));
 
         if (!sheet || !td_stack_push(&stack, sheet)) {
-            fprintf(stderr, "tam-data: %s\n",
+            fprintf(stderr, "tam-grid: %s\n",
                     err[0] ? err : "failed to load stdin");
             td_sheet_free(sheet);
             free(files);
@@ -2104,7 +2104,7 @@ int main(int argc, char **argv)
         td_sheet_t *sheet = td_demo_sheet();
 
         if (!sheet || !td_stack_push(&stack, sheet)) {
-            fprintf(stderr, "tam-data: cannot create demo sheet\n");
+            fprintf(stderr, "tam-grid: cannot create demo sheet\n");
             td_sheet_free(sheet);
             free(files);
             td_clipboard_free(&clip);
@@ -2127,7 +2127,7 @@ int main(int argc, char **argv)
     if (play_path) {
         if (!td_cmdlog_replay_file(play_path, &stack, td_replay_exec_cb,
                                    &exec_ctx, &quit, err, sizeof(err))) {
-            fprintf(stderr, "tam-data: replay failed: %s\n",
+            fprintf(stderr, "tam-grid: replay failed: %s\n",
                     err[0] ? err : "unknown error");
             td_stack_free(&stack);
             td_options_free(&opts);
@@ -2146,7 +2146,7 @@ int main(int argc, char **argv)
     }
 
     if (td_term_open(&term, getenv("TERM"), td_locale()) != 0) {
-        fprintf(stderr, "tam-data: cannot open controlling terminal\n");
+        fprintf(stderr, "tam-grid: cannot open controlling terminal\n");
         td_stack_free(&stack);
         td_options_free(&opts);
         td_clipboard_free(&clip);
@@ -2272,4 +2272,4 @@ int main(int argc, char **argv)
     return rc;
 }
 
-#endif /* TD_TAM_DATA_NO_MAIN */
+#endif /* TD_TAM_GRID_NO_MAIN */

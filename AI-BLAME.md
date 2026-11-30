@@ -1,6 +1,6 @@
 # AI blame
 
-This file says how tam-data records which AI did what: which harness and
+This file says how tam-grid records which AI did what: which harness and
 model did each piece of work, what it was asked, and which commits came
 of it. The repository follows the
 [Tamlinux AI blame standard](https://github.com/greenermoose/tamlinux/blob/main/work/ai-blame-standard.md).
@@ -57,6 +57,7 @@ session by assuming it matches a different session.
 | Phase 0 code and tests | `25b24c9`; [foundation record](work/history/2026-11-08-foundation.md) | OpenCode contribution recorded in commit trailers; implementation prompt and transcript not found |
 | Rename to tam-data and document version milestones | `fcd4846`, `79d1d76`; [naming and roadmap record](work/history/2026-11-12-naming-and-roadmap.md) | Antigravity-assisted changes; retained prompts and model selections verified, CLI versions unverified |
 | GPL licensing, publication preparation, and initial GitHub publication | [preparation record](work/history/2026-11-12-publication-preparation.md) | Codex-assisted documentation, verification, and repository publication on Fred's explicit request; existing application source unchanged |
+| Rename to tam-grid | [rename record](work/W6-tam-grid) | Codex-assisted implementation and verification under Fred's direction |
 
 ### Publication preparation, 2026-11-15
 

@@ -6,7 +6,7 @@
 ## Goal
 
 Eliminate large-file load and aggregation hotspots with reproducible
-benchmarks while keeping `tam-data` aligned with `libtam` safety fixes.
+benchmarks while keeping `tam-grid` aligned with `libtam` safety fixes.
 
 ## Versions
 
@@ -17,7 +17,7 @@ benchmarks while keeping `tam-data` aligned with `libtam` safety fixes.
 - **1.0.2 (done 2026-11-26):** `libtam` 0.10.0 adoption: preserve file
   permissions and write through symlinks on save; refuse FIFOs on load.
 - **1.0.3 (done 2026-11-26):** `libtam` shared-code fixes: `SIGHUP` ends
-  `tam-data`, JSON/INI/FWF load from pipes, output loop through
+  `tam-grid`, JSON/INI/FWF load from pipes, output loop through
   `tam_write_all`.
 - **1.1.0 (planned):** String sort key caching, compact 16-byte
   `td_val_t` cell layout, and cold-start render tuning.

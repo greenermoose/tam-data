@@ -1,7 +1,13 @@
 # Changelog
 
-All notable changes to `tam-data` are documented in this file.
+All notable changes to `tam-grid` are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.6] - 2026-11-30
+
+### Changed
+- Rename the command and repository from `tam-data` to `tam-grid`.
+- Read existing configuration and write default settings under the new name.
 
 ## [1.0.3] - 2026-11-26
 

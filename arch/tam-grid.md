@@ -1,6 +1,6 @@
-# `tam-data` Architecture: Data Structures & Algorithms
+# `tam-grid` Architecture: Data Structures & Algorithms
 
-This document describes the data structures, memory ownership model, and core algorithms implemented in our C17 version of `tam-data` (`src/`).
+This document describes the data structures, memory ownership model, and core algorithms implemented in our C17 version of `tam-grid` (`src/`).
 
 ---
 
@@ -85,6 +85,6 @@ This document describes the data structures, memory ownership model, and core al
 - **Braille & ASCII Plotting (`src/plot.c`)**: `td_plot_sheet_build()` extracts up to `TD_PLOT_MAX_SERIES` (8) series; `td_plot_render()` renders onto a 2x4 Unicode Braille (`U+2800..U+28FF`) bitmask canvas when `use_braille && t->profile.utf8`, falling back to an ASCII density ramp (`" .:*#"`).
 - **Command Log & Replay (`src/cmdlog.c`)**: `td_cmdlog_t` records executed commands in an arena-backed array (`td_cmdlog_entry_t`) and can replay them via `td_cmdlog_replay_sheet()`.
 - **Clipboard Ring (`src/clipboard.c`)**: `td_clipboard_t` is a 32-slot circular ring buffer (`TD_YANK_RING_CAP = 32`), each entry owning a `td_arena_t` for copied cell/row values.
-- **Double-Buffered Terminal Renderer & Input (`src/term.c`, `src/input.c`, `src/tam-data.c`)**:
+- **Double-Buffered Terminal Renderer & Input (`src/term.c`, `src/input.c`, `src/tam-grid.c`)**:
   - `td_term_t` maintains `front` and `back` arrays of 8-byte `td_cell_t` cells (`codepoint`, `fg`, `bg`, `attr`). `td_term_present()` diffs `back` against `front`, emitting minimal cursor moves and SGR transitions (bracketed by `\x1b[?2026h/l` sync output when supported).
   - `td_input_feed()` runs a modal prefix FSM (`0` none, `1` `g`, `2` `z`, `3` `gz`) over `td_key_read()` (`poll()` with 25ms `esc_timeout_ms`).

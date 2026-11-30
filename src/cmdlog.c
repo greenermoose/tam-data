@@ -40,7 +40,7 @@ static const td_cmd_meta_t td_cmd_table[] = {
     { TD_CMD_TYPE_CURRENCY,       "type-currency",       "$",      false, "Set column type to currency" },
     { TD_CMD_TYPE_DATE,           "type-date",           "@",      false, "Set column type to date" },
     { TD_CMD_POP_SHEET,           "pop-sheet",           "q",      false, "Close current sheet and return to previous" },
-    { TD_CMD_QUIT_ALL,            "quit-all",            "gq",     false, "Quit tam-data" },
+    { TD_CMD_QUIT_ALL,            "quit-all",            "gq",     false, "Quit tam-grid" },
     { TD_CMD_SELECT_ROW,          "select-row",          "s",      false, "Select current row" },
     { TD_CMD_UNSELECT_ROW,        "unselect-row",        "u",      false, "Unselect current row" },
     { TD_CMD_TOGGLE_ROW,          "toggle-row",          "t",      false, "Toggle selection of current row" },

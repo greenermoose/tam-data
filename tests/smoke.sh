@@ -1,19 +1,20 @@
 #!/bin/sh
 set -eu
 
-BIN="${1:-./build/tam-data}"
+BIN="${1:-./build/tam-grid}"
 TMPDIR="$(mktemp -d "${TMPDIR:-/tmp}/td_smoke_XXXXXX")"
 trap 'rm -rf "$TMPDIR"' EXIT
 
 # 1. --version and --help
 ver="$("$BIN" --version)"
+expected="tam-grid $(cat "$(dirname "$0")/../VERSION")"
 case "$ver" in
-    "tam-data 1.0.3"*) ;;
+    "$expected"|"$expected ("*")") ;;
     *) echo "FAIL: unexpected --version output: $ver" >&2; exit 1 ;;
 esac
 
 help_out="$("$BIN" --help)"
-for pat in "--json" "--jsonl" "--ini" "--fwf" "--ps" "Space / Ctrl+H" "S / gS / C / gC / O"; do
+for pat in "usage: tam-grid " "--json" "--jsonl" "--ini" "--fwf" "--ps" "Space / Ctrl+H" "S / gS / C / gC / O"; do
     case "$help_out" in
         *"$pat"*) ;;
         *) echo "FAIL: --help missing '$pat'" >&2; exit 1 ;;
@@ -21,10 +22,29 @@ for pat in "--json" "--jsonl" "--ini" "--fwf" "--ps" "Space / Ctrl+H" "S / gS / 
 done
 
 # 2. Invalid CLI flag returns non-zero
-if "$BIN" --no-such-flag >/dev/null 2>&1; then
+if "$BIN" --no-such-flag >"$TMPDIR/error" 2>&1; then
     echo "FAIL: invalid flag should exit non-zero" >&2
     exit 1
 fi
+
+grep -q "^tam-grid: unknown argument: --no-such-flag" "$TMPDIR/error"
+
+# Default configuration prefers the new path and can still read the old one.
+export XDG_CONFIG_HOME="$TMPDIR/config"
+legacy="$XDG_CONFIG_HOME/tamlinux/tam-data"
+current="$XDG_CONFIG_HOME/tamlinux/tam-grid"
+mkdir -p "$legacy" "$current"
+printf '[tam-data]\nauto_width_cap = invalid\n' >"$legacy/config.ini"
+"$BIN" --demo --batch 2>"$TMPDIR/error"
+grep -q '^tam-grid: config warning:' "$TMPDIR/error"
+printf '[tam-grid]\nauto_width_cap = 60\n' >"$current/config.ini"
+"$BIN" --demo --batch 2>"$TMPDIR/error"
+test ! -s "$TMPDIR/error"
+"$BIN" --config "$legacy/config.ini" --demo --batch 2>"$TMPDIR/error"
+grep -q '^tam-grid: config warning:' "$TMPDIR/error"
+printf '[tam-data]\nauto_width_cap = 60\n' >"$legacy/config.ini"
+"$BIN" --config "$legacy/config.ini" --demo --batch 2>"$TMPDIR/error"
+test ! -s "$TMPDIR/error"
 
 # 3. Prepare .vd replay scripts
 cat >"$TMPDIR/noop.vd" <<'EOF'

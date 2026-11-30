@@ -1,13 +1,13 @@
 # Demo screenshot
 
-[`demo.png`](demo.png) is a capture of the running `tam-data` built-in demo
+[`demo.png`](demo.png) is a capture of the running `tam-grid` built-in demo
 on 2026-11-12, built from source baseline `79d1d76`. It shows the current
 application, not a mockup. Only the terminal window was captured.
 
 The demo ran in foot with a monospace font and no user configuration:
 
 ```sh
-./build/tam-data --demo
+./build/tam-grid --demo
 ```
 
 The compositor determined the final window dimensions. The image is

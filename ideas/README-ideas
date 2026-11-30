@@ -55,7 +55,7 @@ IN THIS REPOSITORY
   One file per reference project: what it is, who wrote it, its licence,
   language and source, with ideas we borrow, adapt and avoid.
 
-  visidata.md records the terminal-data ideas tam-data follows and the
+  visidata.md records the terminal-data ideas tam-grid follows and the
   places it differs: a C17 program on libtam, with no Python runtime.
 
   This repository keeps no reference clones and has no sources file.

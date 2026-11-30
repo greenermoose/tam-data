@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 #include "sheet.h"
-#include "tam-data.h"
+#include "tam-grid.h"
 #include "term.h"
 
 #define TD_PLOT_MAX_SERIES 8

@@ -1,12 +1,15 @@
 WHATNOW
 
-What tam-data is doing now and what comes next. Read this first; revise
+What tam-grid is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with the libtam 0.20.7 upgrade (libtam work/W36)
+Updated: 2026-11-30, with W6
 
 
 STATE
+
+  1.0.6 on dev: the command and repository are now tam-grid. Existing
+  settings and replay scripts still load.
 
   1.0.5 on dev: numbers in cells, expressions, JSON input, metasheets, options
   and the command log are parsed with libtam's strict, locale-independent
@@ -17,8 +20,8 @@ STATE
   1.0.4 on dev: built and tested against libtam 0.20.7, which is
   now the floor (libtam work/W36).
 
-  tam-data is a C17 rewrite of VisiData on libtam, for any terminal
-  including the Linux console. Branch dev, pushed. VERSION reads 1.0.3.
+  tam-grid is a C17 rewrite of VisiData on libtam, for any terminal
+  including the Linux console. Branch dev.
 
   Phases 0 to 6 are complete (1.0.0, 2026-11-13): CSV, TSV, JSON, JSONL,
   INI, fixed-width and process-table loaders; navigation, selection,
@@ -53,17 +56,9 @@ NEXT
   2. 1.1.0 (ROADMAP.md): cached string sort keys, a smaller td_val_t,
      cold-start tuning.
 
-  3. Small fix: README still builds libtam into ~/.local/dev, which
-     Tamlinux retired on 2026-11-17. Development installs now go to
-     ~/.local (PREFIX=$HOME/.local), as libtam's README says. Update the
-     build notes and the libtam discovery fixed in c907254.
-
-
 WAITING FOR FRED
 
-  - VERSION already reads 1.0.1 although the 1.0.1 work is still open.
-    Should the performance work land as 1.0.2, or finish 1.0.1 first?
-    Every code change bumps the version.
+  Nothing.
 
 
 WATCH OUT
@@ -71,5 +66,5 @@ WATCH OUT
   - Every code change bumps VERSION in the same commit.
   - Performance claims need make bench numbers; ROADMAP.md marks figures
     as targets until measured.
-  - libtam is linked statically; tam-data needs libtam's VERSION and its
+  - libtam is linked statically; tam-grid needs libtam's VERSION and its
     own to move together when a libtam change is needed.

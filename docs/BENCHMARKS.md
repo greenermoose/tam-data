@@ -1,6 +1,6 @@
-# `tam-data` Benchmarks & Performance Baselines
+# `tam-grid` Benchmarks & Performance Baselines
 
-This document records reproducible performance baselines for `tam-data` using the C17 benchmark harness in [`bench/bench_tam_data.c`](../bench/bench_tam_data.c) and tracks optimization targets for `v1.0.1` and `v1.1.0`.
+This document records reproducible performance baselines for `tam-grid` using the C17 benchmark harness in [`bench/bench_tam_grid.c`](../bench/bench_tam_grid.c) and tracks optimization targets for `v1.0.1` and `v1.1.0`.
 
 ## Running the Harness
 
@@ -12,16 +12,16 @@ make bench-quick
 make bench
 
 # Export machine-readable JSON/CSV
-./build/bench_tam-data --full --json build/bench/baseline.json --csv build/bench/baseline.csv
+./build/bench_tam-grid --full --json build/bench/baseline.json --csv build/bench/baseline.csv
 ```
 
 ## Methodology
 
-- **Build:** Release `-O2 -std=c17` (`build/tam-data` and `build/bench_tam-data`, no sanitizers).
+- **Build:** Release `-O2 -std=c17` (`build/tam-grid` and `build/bench_tam-grid`, no sanitizers).
 - **Startup Latency (`0–2 ms` primary target):**
-  - **Primary metric (`pty-first-frame`):** Parent opens a 24×80 PTY via `posix_openpt()`, forks/execs `tam-data` with `TERM=xterm-256color`, measures `CLOCK_MONOTONIC` elapsed time until the first rendered frame bytes arrive on the PTY master fd, then sends `'q'` and reaps the child via `wait4()`.
+  - **Primary metric (`pty-first-frame`):** Parent opens a 24×80 PTY via `posix_openpt()`, forks/execs `tam-grid` with `TERM=xterm-256color`, measures `CLOCK_MONOTONIC` elapsed time until the first rendered frame bytes arrive on the PTY master fd, then sends `'q'` and reaps the child via `wait4()`.
   - **Secondary metric (`cli`):** `fork()` + `execvp()` + `wait4()` wall time for `--version`, `-b --demo`, and `-b small.csv`.
-  - **Warm vs. Cold:** Warm runs execute 3–5 warmup iterations followed by 40 measured runs (`--full`). Cold runs evict clean page-cache pages for both `build/tam-data` and the input file via `posix_fadvise(..., POSIX_FADV_DONTNEED)` before each of 10 iterations (no root required).
+  - **Warm vs. Cold:** Warm runs execute 3–5 warmup iterations followed by 40 measured runs (`--full`). Cold runs evict clean page-cache pages for both `build/tam-grid` and the input file via `posix_fadvise(..., POSIX_FADV_DONTNEED)` before each of 10 iterations (no root required).
 - **Large-File Load & Peak RSS:** Each loader runs in an isolated child process so `wait4()` `ru_maxrss` reports exact peak RSS without cross-run contamination. Synthetic datasets (6 columns: `id, group, score, amount, date, note`) are deterministically generated into `build/bench/`.
 - **Core Analytical Hotspots:** Measured in-process on loaded 100k-row and 1M-row CSV sheets after column typing (`int64`, `str`, `float`, `currency`, `date`, `str`).
 

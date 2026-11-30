@@ -11,6 +11,7 @@ typedef struct {
     bool braille_plot;
     bool record_cmdlog;
     bool confirm_quit;
+    bool default_config_path;
     char *config_path;       /* resolved or overridden config file path */
 } td_options_t;
 
